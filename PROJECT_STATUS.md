@@ -1,398 +1,250 @@
-# VERIDEX — Project Status
+# VERIDEX — Project Status & System Audit Report
 
-## Current Phase: 8 — Monitoring, Observability & Governance Analytics ✅ COMPLETE
-
-**Last Updated:** 2026-11-13T10:15:00+05:30
-
----
-
-## Environment Summary
-
-| Component          | Value                                          | Status |
-|--------------------|------------------------------------------------|--------|
-| **OS**             | Windows 11 Home (NT 10.0.26100)                | ✅     |
-| **Architecture**   | AMD64                                          | ✅     |
-| **RAM**            | 16 GB                                          | ✅     |
-| **Disk (C:)**      | 268 GB total, ~30 GB free                      | ⚠️     |
-| **Disk (E:)**      | 185 GB total, ~165 GB free                     | ✅     |
-| **Python**         | 3.13.14 (MS Store)                             | ✅     |
-| **pip**            | 26.1.2                                         | ✅     |
-| **Node.js**        | v24.14.1                                       | ✅     |
-| **npm**            | 11.11.0                                        | ✅     |
-| **npx**            | 11.11.0                                        | ✅     |
-| **Docker**         | 28.2.2 (Docker Desktop)                        | ✅     |
-| **Docker Compose** | v2.37.1-desktop.1                              | ✅     |
-| **Docker Daemon**  | NOT RUNNING (Desktop not started)              | ⚠️     |
-| **Git**            | 2.52.0.windows.1                               | ✅     |
-| **PowerShell**     | 5.1.26100                                      | ✅     |
-| **Make**           | Not installed                                  | ❌     |
-| **uv**             | Not installed                                  | ❌     |
-| **ruff**           | Not installed globally (will install in venv)  | ℹ️     |
-| **mypy**           | Not installed globally (will install in venv)  | ℹ️     |
-| **bandit**         | Not installed globally (will install in venv)  | ℹ️     |
-
-### Constraints Identified
-
-1. **C: drive has ~30 GB free** — Docker images + node_modules + venv will consume space. Must be mindful. Consider using E: drive if space becomes critical.
-2. **Docker daemon not running** — User needs to start Docker Desktop before `docker compose up`. Will document this.
-3. **No `make` on Windows** — Will provide PowerShell-based task runner scripts alongside Makefile (Makefile for CI/Linux, PowerShell for local dev).
-4. **No `uv`** — Will use standard `pip` + `venv` for Python dependency management.
-5. **Python 3.13** — Very recent; will verify library compatibility for all major dependencies.
-6. **Linting/type-checking tools** — Will be installed inside the project virtual environment, not globally.
+**Authoritative Project Status Document**
+**Current Released Milestone:** `v0.9.8` (Released: 29 November 2026)
+**Test Isolation Baseline:** `94750ab0782f2e6a4a37040e47df0ba23973b614` (`94750ab`)
+**Last Updated:** 29 November 2026
+**Repository:** [https://github.com/SiddarthThota/veridex](https://github.com/SiddarthThota/veridex)
+**Current Milestone State:** Phase 9.8 Post-Release Completed / Pre-Phase 10 Baseline Consolidation
 
 ---
 
-## Phase Tracker
+## 1. Project Overview
 
-| Phase | Name                            | Status      | Notes                                 |
-|-------|---------------------------------|-------------|---------------------------------------|
-| 0     | Environment & Discovery         | ✅ COMPLETE | Environment assessed, constraints doc |
-| 1     | Architecture & Scaffolding      | ✅ COMPLETE | Backend, frontend, Docker, configs    |
-| 2     | Database & Authentication       | ✅ COMPLETE | PostgreSQL, SQLAlchemy, Alembic, JWT, RBAC |
-| 3     | Agent Registry                  | ✅ COMPLETE | Built Agent, AgentVersion, API, schema     |
-| 4     | Tool Registry                   | ✅ COMPLETE | Built Tool, ToolVersion, and permission model  |
-| 5     | Governance Gateway              | ✅ COMPLETE | Deterministic default-deny gateway, executor isolation, HITL approvals |
-| 6     | Policy Engine                   | ✅ COMPLETE | Versioned declarative policy engine, safe AST evaluator, multi-tier precedence |
-| 7     | Risk Engine                     | ✅ COMPLETE | Four-vector scoring, 5-stage precedence, dynamic heuristics, versioning, REST APIs, E2E lifecycle |
-| 8     | Monitoring & Governance Analytics | ✅ COMPLETE | OpenTelemetry telemetry, latency persistence, composite DB indexes, AnalyticsService, REST APIs, anomaly detection |
-| 9     | Audit Log & Hash Chain          | 🔲 PENDING  |                                       |
-| 10    | Agent Simulator                 | 🔲 PENDING  |                                       |
-| 11    | Real AI Integration             | 🔲 PENDING  |                                       |
-| 12    | Observability                   | 🔲 PENDING  |                                       |
-| 13    | Security Detection & Incidents  | 🔲 PENDING  |                                       |
-| 14    | Evaluation Framework            | 🔲 PENDING  |                                       |
-| 15    | Frontend Application            | 🔲 PENDING  |                                       |
-| 16    | Advanced Governance UI          | 🔲 PENDING  |                                       |
-| 17    | Advanced Security & Privacy     | 🔲 PENDING  |                                       |
-| 18    | Testing, CI/CD & Quality        | 🔲 PENDING  |                                       |
-| 19    | Deployment & Operations         | 🔲 PENDING  |                                       |
-| 20    | Final QA & Portfolio Polish     | 🔲 PENDING  |                                       |
+VERIDEX is an **AI Agent Governance, Security, Audit & Observability Platform** designed to establish a deterministic policy enforcement layer and risk gateway around autonomous AI agent tool execution.
+
+The platform ensures that registered AI agents interact with registered tools exclusively through verified identity validation, default-deny authorization, parameter schema validation, versioned declarative policies, quantitative four-vector risk calculations, human-in-the-loop (HITL) approval gates, and tamper-evident telemetry.
+
+### Core Principle
+> **AI may assist with reasoning, semantic classification, and context analysis, but all security-critical authorization, policy evaluation, risk gating, and execution decisions are strictly enforced through deterministic application code.**
 
 ---
 
-## Phase 0 — Completion Record
+## 2. Executive Summary
 
-### Implementation Completed
-- Full environment discovery
-- Runtime version verification (Python, Node, Docker, Git)
-- Disk space and system capability assessment
-- Constraint identification and documentation
-- PROJECT_STATUS.md created
-- DECISIONS.md created
+As of 29 November 2026, VERIDEX has completed its core local integration milestones through release **v0.9.8**. The platform features:
 
-### Files Created
-- `PROJECT_STATUS.md`
-- `DECISIONS.md`
+1. **Deterministic Core Governance Pipeline:** Complete runtime interception loop encompassing Agent Registry, Tool Registry, explicit permission bindings, JSON Schema validation, safe AST policy evaluation, four-vector risk scoring, HITL approvals, and isolated tool execution dispatch.
+2. **SecOps Frontend Workbench:** A modern, responsive Next.js 16 (App Router) interface with Tailwind CSS 4, featuring 14 dedicated operational views and Edge Middleware enforcing five-role RBAC access controls.
+3. **Multi-User Authentication & Onboarding (Phase 9.8):** Individual self-registration creating isolated workspaces, alongside organizational invitation workflows utilizing SHA-256 token hashing, single-use acceptance, token rotation on resend, and PostgreSQL row-locking concurrency controls.
+4. **Hardened Test Infrastructure:** Fail-closed test database isolation preventing accidental execution against production or development databases, global mock email interception asserting the absence of real SMTP network calls in tests, and dedicated unit and integration security test suites.
 
-### Tests Executed
-- N/A (discovery phase)
-
-### Known Issues
-1. Docker Desktop must be started manually before Phase 1
-2. C: drive space is limited (~30 GB) — monitor usage
-3. `make` not available — providing cross-platform alternatives
-
-### Phase 1 — Completion Record
-
-#### Implementation Completed
-- Scaffolding for backend (FastAPI, SQLAlchemy, Alembic, tests, pyproject.toml)
-- Scaffolding for frontend (Next.js, Tailwind, tsconfig, eslint)
-- Docker configuration (`docker-compose.yml`, Dockerfiles)
-- `otel-collector-config.yaml` and Jaeger setup
-- Health and Readiness endpoints in backend
-- Initial CI/CD GitHub Actions skeleton (assumed part of repo)
-- Environment variable configuration (`.env.example`)
-
-#### Files Created / Verified
-- `backend/app/main.py`, `backend/app/api/v1/health.py`
-- `frontend/package.json`, Next.js app structure
-- `docker-compose.yml`, `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`
-- `ARCHITECTURE.md`
-
-#### Tests Executed
-- Validated `docker-compose.yml` config
-- Verified `npm run build` succeeds (frontend starts/builds)
-- Verified backend code structure and dependencies installation
+### Deployment Status Notice
+> [!IMPORTANT]
+> **VERIDEX v0.9.8 is a fully integrated local engineering milestone.** It has undergone rigorous automated testing and manual verification within containerized local development environments. **Production deployment to external cloud infrastructure has not been performed.** Production SMTP deliverability, production secret management, external domain validation, and third-party security audits remain pending prior to production adoption.
 
 ---
 
-### Phase 2 — Completion Record
+## 3. Current Project State
 
-#### Implementation Completed
-- PostgreSQL database integration via async SQLAlchemy 2.0 and Alembic.
-- Core identity models: `Organization`, `User`, `Role` enum (ADMIN, SECURITY_ANALYST, AUDITOR, AGENT_OPERATOR, VIEWER).
-- JWT-based authentication with passlib/bcrypt password hashing.
-- Role-Based Access Control (RBAC) via `RequireRole` FastAPI dependency.
+Every architectural subsystem is categorized below by its verified implementation and testing status:
 
----
-
-### Phase 3 — Completion Record
-
-#### Implementation Completed
-- Agent Registry with `Agent` and `AgentVersion` models.
-- Agent CRUD APIs with organization isolation.
-- Agent lifecycle states (DRAFT, ACTIVE, DEPRECATED, ARCHIVED).
-
----
-
-### Phase 4 — Completion Record
-
-#### Implementation Completed
-- Tool Registry with `Tool` and `ToolVersion` models.
-- Tool security attributes: risk level, access type, reversibility, data classification, approval requirement.
-- Explicit `agent_tool_permissions` mapping table enforcing default-deny access.
-- Tool version publication with JSON Schema parameter definitions.
+| Subsystem / Capability | Verification Status | Code Location | Verified Capabilities | Remaining Work |
+| :--- | :---: | :--- | :--- | :--- |
+| **Agent Registry** | **Implemented & Tested** | `backend/app/agents/` | Agent models, versioning, state lifecycle (`DRAFT`, `ACTIVE`, `DEPRECATED`, `ARCHIVED`), organization tenant scoping. | Dynamic agent capability discovery. |
+| **Tool Registry** | **Implemented & Tested** | `backend/app/tools/` | Tool models, versioning, JSON Schema validation, risk tiering, reversibility, data classification. | OpenAPI/Swagger tool auto-import. |
+| **Agent-Tool Permissions** | **Implemented & Tested** | `backend/app/tools/models.py` | Explicit `AgentToolPermission` join table enforcing strict default-deny authorization. | Time-bound / ephemeral permission grants. |
+| **Governance Gateway** | **Implemented & Tested** | `backend/app/governance/service.py` | 5-stage evaluate-before-act runtime pipeline, default-deny evaluation, error handling. | Distributed rate limiting across gateways. |
+| **Policy Engine** | **Implemented & Tested** | `backend/app/policies/` | Declarative rule models, condition trees (AND/OR/NOT), safe AST evaluator, multi-tier precedence. | Natural language policy drafting assistant. |
+| **Risk Engine** | **Implemented & Tested** | `backend/app/risk/` | Four-vector scoring (Tool 35%, Data 25%, Agent 20%, Context 20%), 5-stage precedence resolution, dynamic heuristics. | Machine learning-assisted risk weight calibration. |
+| **HITL Approvals** | **Implemented & Tested** | `backend/app/approvals/` | Approval requests, state lifecycle, timeout handling, reviewer role validation, audit binding. | Multi-party consensus approval policies. |
+| **Tool Execution Dispatcher**| **Implemented & Tested** | `backend/app/governance/executor.py` | Isolated execution dispatch across 5 registered handlers (`math-calculator`/`calculator`, `echo`, `system-status`, `data-lookup`, `slow-operation`), duration tracking, status recording. | Subprocess/gVisor sandboxed executor. |
+| **Audit Log Querying** | **Implemented & Tested** | `backend/app/api/v1/audit.py` | Searchable log endpoint querying `ToolRequest` records with SHA-256 argument hashes. | Cryptographic Merkle tree / hash-chained ledger. |
+| **Observability & Telemetry**| **Implemented & Tested** | `backend/app/telemetry/` | OpenTelemetry SDK, Jaeger trace export, latency percentiles (p50/p95/p99), composite DB indexes. | Prometheus alerting rule templates. |
+| **Authentication & RBAC** | **Implemented & Tested** | `backend/app/auth/` | OAuth2 password bearer tokens, bcrypt hashing, short-lived JWTs, five-role RBAC matrix. | MFA / WebAuthn hardware token support. |
+| **Organization Onboarding** | **Implemented & Tested** | `backend/app/users/` | Personal workspaces, admin invitations, SHA-256 hashed tokens, single-use acceptance, row-locks. | Domain-based auto-join / SAML SSO. |
+| **Frontend SecOps Workbench**| **Implemented & Tested** | `frontend/src/` | 14 Next.js App Router views, Edge Middleware (`frontend/src/middleware.ts`), permission matrix, responsive Tailwind CSS 4 design. | End-to-end Playwright browser automation suite. |
+| **AI Provider Abstraction** | **Implemented** | `backend/app/ai/` | Pluggable interface; `MockAIProvider` for test isolation, `OpenAIProvider` for upstream model calls. | Streaming response governance hooks. |
+| **Administrative CLI** | **Partially Implemented** | `backend/app/cli.py` | Typer CLI entrypoint with 7 registered commands: `dev` and `test` functional. | `seed`, `verify-audit`, `simulate-attack`, `run-demo`, `eval` are stubs. |
+| **Security Detection** | **Planned / Not Implemented**| `backend/app/security/` | Module placeholder established (`__init__.py`). | Heuristic prompt injection & exfiltration rules. |
+| **Incident Management** | **Planned / Not Implemented**| `backend/app/incidents/` | Module placeholder established (`__init__.py`). | Evidence-linked incident tracking and alerting. |
 
 ---
 
-### Phase 5 — Completion Record
+## 4. Re-Baselined Phase Tracker
 
-#### Implementation Completed
-- **Governance Gateway Domain Models:**
-  - `AgentRun`: Tracks execution traces, agent session lifecycle, and metadata.
-  - `ToolRequest`: Immutable record of every tool invocation intent, bound to an exact published `ToolVersion` with SHA-256 arguments hash.
-  - `ToolExecution`: Execution isolation record with duration, output payload, and failure/timeout status.
-  - `ApprovalRequest`: Human-in-the-loop (HITL) approval record with replay prevention and state transition integrity.
-- **Alembic Migration:**
-  - Migration `b47f9c2d1e08_add_governance_models.py` applied with strict foreign keys, compound indexes, and uniqueness constraints.
-- **Deterministic Governance Engine:**
-  - Strict decision precedence:
-    1. Agent existence and active status.
-    2. Tool existence and active status.
-    3. ToolVersion published status verification.
-    4. Explicit agent-tool permission verification (`agent_tool_permissions`).
-    5. JSON Schema argument validation against published `input_schema`.
-    6. Policy risk assessment (`CRITICAL` risk, `RESTRICTED` data classification, `WRITE` + `IRREVERSIBLE`, explicit `REQUIRED` approval).
-  - Decision outcomes: `ALLOW`, `DENY`, `REQUIRE_APPROVAL`.
-  - Machine-readable violation codes: `UNKNOWN_AGENT`, `INACTIVE_AGENT`, `UNKNOWN_TOOL`, `INACTIVE_TOOL`, `UNPUBLISHED_TOOL_VERSION`, `PERMISSION_DENIED`, `INVALID_ARGUMENTS`, `APPROVAL_REQUIRED`.
-- **Execution Isolation & Sandboxing:**
-  - Trusted dispatcher allowing only registered, verified handlers (e.g., `calculator`, `echo`, `system-status`, `data-lookup`).
-  - Strict rejection of arbitrary Python, shell commands, or unapproved code execution.
-  - Tool-specific timeout enforcement (`asyncio.wait_for`) with guaranteed persistence of `TIMED_OUT` and `FAILED` states.
-- **Approval Integrity & HITL Workflow:**
-  - Replay prevention: Only `PENDING` approvals can be decided.
-  - Arguments and ToolVersion integrity re-validated via SHA-256 hash before post-approval execution.
-  - RBAC separation: Only `ADMIN` and `SECURITY_ANALYST` can decide approvals; `AGENT_OPERATOR` is strictly prohibited.
-- **Dry-Run Safety:**
-  - `POST /api/v1/governance/evaluate` performs zero-mutation deterministic evaluation without executing tools or persisting executions.
-- **Idempotency & Concurrency:**
-  - `idempotency_key` deduplication on tool invocations.
+The original 20-phase roadmap outlined in early project scaffolding became decoupled from actual engineering progress around Phase 9. The platform's development history has been systematically reconstructed and re-baselined below based on authoritative Git commit history, annotated release tags, and implementation evidence:
 
-#### Files Created / Modified
-- `backend/app/governance/models.py`
-- `backend/app/governance/__init__.py`
-- `backend/app/governance/schemas.py`
-- `backend/app/governance/executor.py`
-- `backend/app/governance/service.py`
-- `backend/app/api/v1/runs.py`
-- `backend/app/api/v1/governance.py`
-- `backend/app/api/v1/router.py`
-- `backend/app/auth/deps.py`
-- `backend/alembic/versions/b47f9c2d1e08_add_governance_models.py`
-- `backend/alembic/env.py`
-- `backend/tests/conftest.py`
-- `backend/tests/unit/test_governance_models.py`
-- `backend/tests/unit/test_governance_service.py`
-- `backend/tests/integration/test_governance_api.py`
+```mermaid
+flowchart LR
+    P0["P0: Discovery<br/>(Sep 2026)"] --> P1["P1-P4: Registries<br/>v0.1 - v0.4"]
+    P1 --> P5["P5-P7: Engines<br/>v0.5 - v0.7"]
+    P5 --> P8["P8: Observability<br/>v0.8.0"]
+    P8 --> P9["P9.4-P9.7: SecOps UI<br/>v0.9.4 - v0.9.7"]
+    P9 --> P98["P9.8: Auth & Onboarding<br/>v0.9.8 (Nov 2026)"]
+    P98 --> TEST["Post-Release Test Isolation<br/>Commit 94750ab"]
+```
 
-#### Tests Executed
-- Unit tests: Models integrity (6 passed), Service evaluation and execution engine (14 passed).
-- Integration tests: End-to-end API, RBAC, dry-run safety, HITL approvals, sandbox timeouts (10 passed).
-- Full regression suite: **50 passed** across Phases 0–5.
-- Static analysis: Ruff clean (0 violations), code formatted.
+| Phase Identifier | Released Tag | Tag Object / Commit SHA | Verified Release Date | Core Scope & Verified Deliverables |
+| :--- | :---: | :---: | :---: | :--- |
+| **Phase 0** | — | — | 2026-09-30 | Initial environment discovery, tooling assessment, and project constraints. |
+| **Phase 1** | `v0.1.0` | `bded7f6` | 2026-09-30 | Monorepo scaffolding, FastAPI backend, Next.js frontend, Docker Compose, health endpoints. |
+| **Phase 2** | `v0.2.0` | `75cc1cd` | 2026-09-30 | PostgreSQL integration, SQLAlchemy 2.0, Alembic, User/Organization models, initial JWT auth. |
+| **Phase 3** | `v0.3.0` | `b4fae37` | 2026-09-30 | Agent Registry (`Agent`, `AgentVersion`), lifecycle states (`DRAFT`, `ACTIVE`, etc.), tenant isolation. |
+| **Phase 4** | `v0.4.0` | `b684aff` | 2026-10-02 | Tool Registry (`Tool`, `ToolVersion`), JSON Schema validation, explicit `agent_tool_permissions`. |
+| **Phase 5** | `v0.5.0` | `2670be5` | 2026-11-08 | Governance Gateway runtime pipeline, evaluate-before-act interception, HITL approval queue. |
+| **Phase 6** | `v0.6.0` | `5b47aa6` | 2026-11-09 | Deterministic Policy Engine, versioned declarative policies, safe AST condition evaluator. |
+| **Phase 7** | `v0.7.0` | `0079d14` | 2026-11-11 | Quantitative Risk Engine, four-vector scoring, 5-stage precedence resolution, dynamic heuristics. |
+| **Phase 8** | `v0.8.0` | `d7d7371` | 2026-11-13 | OpenTelemetry distributed tracing, Jaeger integration, composite DB indexes, AnalyticsService. |
+| **Phase 9.4** | `v0.9.4` | `0bb69e5` | 2026-11-13 | SecOps frontend dashboard, BFF architecture, security analytics, governance approval views. |
+| **Phase 9.5** | `v0.9.5` | `59029b4` | 2026-11-13 | Policy Management and Quantitative Risk Management Workbenches in Next.js frontend. |
+| **Phase 9.6** | `v0.9.6` | `c0e6015` | 2026-11-15 | Agent & Tool Registries with deep Execution Forensics workbenches. |
+| **Phase 9.7** | `v0.9.7` | `8654701` | 2026-11-15 | Final system integration, cross-module database fixture fixes, and release hardening. |
+| **Phase 9.8** | `v0.9.8` | `9ee6311` / `714412f` | 2026-11-29 | Multi-user authentication, five-role RBAC matrix, organization onboarding, invitation lifecycle. |
+| **Post-9.8** | — | `94750ab` | 2026-11-29 | Post-release test preservation: test DB safety guard, dedicated `veridex_test` DB, mock email provider, 12 invitation security tests, 11 safety tests. |
 
 ---
 
-### Phase 6 — Completion Record
+## 5. Phase 9.8 Detailed Completion Record
 
-#### Implementation Completed
-- **Policy Engine Domain Models & Schema:**
-  - `Policy`: Root policy entity scoped to organization, defining policy type, default action, priority, and current published version pointer.
-  - `PolicyVersion`: Immutable version record storing version number, lifecycle status (`DRAFT`, `PUBLISHED`, `RETIRED`), change summary, and publication metadata.
-  - `PolicyRule`: Granular condition rule belonging to a policy version with order, action (`ALLOW`, `DENY`, `REQUIRE_APPROVAL`), violation code, target scope, and structured condition tree.
-  - `ToolRequest.policy_evaluations`: JSON column recording full evaluation lineage (matched policy IDs/versions, matched rule IDs, actions, and violation codes).
-- **Alembic Migration:**
-  - Migration `c58a1d4e7f20_add_policy_models.py` applied with circular foreign key `fk_policies_current_version_id`, compound unique constraints, and indexes.
-- **Safe AST Condition Evaluator:**
-  - Pure deterministic AST evaluation without `eval()` or `exec()`.
-  - Strict recursion and complexity limits: depth <= 5, condition count <= 20, payload <= 64KB, string comparison <= 1024 chars.
-  - Multi-operator support: comparison, membership, substring, and regex operators.
-  - ReDoS immunity: Google RE2 linear-time automata engine guaranteeing O(n) execution without worker thread starvation or task queuing, plus static rejection of non-linear syntax.
-- **Multi-Tier Decision Precedence:**
-  - Tier 1: Mandatory Platform Baseline Safety Floor (hard DENY on agent/tool status, unapproved versions, ungranted permissions, invalid schema; cannot be bypassed).
-  - Tier 2: Active Organization Policies evaluated in priority order. `DENY` takes absolute precedence across rules; `REQUIRE_APPROVAL` overrides `ALLOW`.
-  - Tier 3: Policy Default Action / Platform Risk & Classification Baseline fallback.
-- **Policy Management APIs:**
-  - CRUD operations for policies, draft versions, and rules at `/api/v1/policies`.
-  - Version lifecycle management: version branching, atomic freeze-on-publish, retirement.
-  - Simulation endpoint: `POST /api/v1/policies/simulate` for pre-flight dry-run testing.
-  - Strict RBAC: Write endpoints restricted to `ADMIN` and `SECURITY_ANALYST`; read endpoints open to `AUDITOR`, `AGENT_OPERATOR`, `VIEWER`.
-  - Multi-tenant isolation enforced on all endpoints (404 on cross-organization access).
-- **Governance Gateway Integration:**
-  - `GovernanceService._evaluate_policy` dynamically evaluates Tier 2 policies and applies full multi-tier precedence.
-  - All invocations record matched policy and rule lineage in `ToolRequest.policy_evaluations`.
+Phase 9.8 addressed multi-user enterprise onboarding and zero-trust role-based access control. All deliverables were verified in code and backed by automated integration tests:
 
-#### Files Created / Modified
-- `backend/app/policies/models.py`
-- `backend/app/policies/schemas.py`
-- `backend/app/policies/evaluator.py`
-- `backend/app/policies/service.py`
-- `backend/app/policies/__init__.py`
-- `backend/app/api/v1/policies.py`
-- `backend/app/api/v1/router.py`
-- `backend/app/governance/models.py`
-- `backend/app/governance/service.py`
-- `backend/alembic/versions/c58a1d4e7f20_add_policy_models.py`
-- `backend/tests/unit/test_policy_models.py`
-- `backend/tests/unit/test_policy_evaluator.py`
-- `backend/tests/integration/test_policy_api.py`
-- `API_GUIDE.md`
-- `SECURITY.md`
-- `ARCHITECTURE.md`
-- `DECISIONS.md`
-- `PROJECT_STATUS.md`
+### A. Individual Self-Registration
+- `POST /api/v1/auth/register` (without token) creates a personal user account and dedicated organizational workspace.
+- The registering user is assigned the organizational `ADMIN` role.
+- Tenant isolation guarantees zero visibility into other organizations.
 
-#### Tests Executed
-- Unit tests: Policy models & circular FK (4 passed), AST Evaluator & RE2 linear-time execution (11 passed).
-- Integration tests: API CRUD, version immutability, RBAC matrix, tenant isolation, AST bounds, simulation, and Governance integration with safety floor precedence (8 passed).
-- Full regression suite: **73 passed in 40.10s** (50 Phase 0–5 tests + 23 Phase 6 tests, 0 regressions).
-- Static analysis: Ruff clean (0 violations across all files), Ruff formatting clean (78 files formatted), Mypy clean (0 type errors in 53 source files).
+### B. Administrator Invitation Workflow
+- `POST /api/v1/users/invite` allows organizational administrators to invite new members to one of four non-admin roles (`SECURITY_ANALYST`, `AUDITOR`, `AGENT_OPERATOR`, `VIEWER`).
+- Generates a cryptographically random 32-byte token (`secrets.token_urlsafe(32)`).
+- Stores strictly the SHA-256 hash in PostgreSQL; the raw token is transmitted once via the configured email provider.
+- Enforces lazy expiration (default 7 days).
 
-### Phase 7 — Completion Record
+### C. Invitation Acceptance & Row Locking
+- `GET /api/v1/auth/invitations/{token}`: Public verification endpoint returning sanitized invitation metadata (email, role, organization name).
+- `POST /api/v1/auth/register` (with token): Redeems the invitation.
+- **Pessimistic Row Locking:** Uses `SELECT ... FOR UPDATE` on the invitation row inside an explicit database transaction to prevent race conditions during concurrent acceptance attempts.
+- Marks the invitation `ACCEPTED` and sets `accepted_at` timestamp; single-use token replay protection is strictly enforced.
 
-#### Implementation Completed
-- **Phase 7.1 — Domain Models & Database Migration:**
-  - Created `RiskConfiguration`, `RiskConfigurationVersion`, `AgentRiskProfile`, and `RiskAssessment` SQLAlchemy models with strict UUID primary keys and organization foreign keys.
-  - Added nullable `risk_assessment_id` foreign key on `ToolRequest` with index.
-  - Linear Alembic migration `d48a1e5f8b30` implemented and validated for both upgrade and downgrade paths.
-- **Phase 7.2 — Scoring Engine & Context Evaluation:**
-  - Four-vector deterministic scoring engine (`RiskEngineService`): Tool risk (0.35), Data risk (0.25), Agent risk (0.20), Context risk (0.20).
-  - Normalization and clamping to [0, 100] with deterministic integer rounding.
-  - Discrete risk classification: LOW (0–29), MEDIUM (30–59), HIGH (60–84), CRITICAL (85–100).
-  - 7-day sliding window agent violation rate calculation with $N < 5$ `INSUFFICIENT_DATA` conservative fallback.
-  - Argument heuristics engine with declarative rule evaluation, wildcard scope traversal, and built-in patterns (destructive commands, SQL injections, excessive limits, high financial values).
-- **Phase 7.3 — Governance Gateway Integration & 5-Stage Decision Precedence:**
-  - Enforced 5-stage pipeline: Stage 1 (Platform Safety Floor) -> Stage 2 (Risk Denial Pre-Check >= 90) -> Stage 3 (Declarative Policy Engine with injected trusted risk context) -> Stage 4 (Approval Synthesis >= 60) -> Stage 5 (Clean ALLOW).
-  - Inviolable invariants: Policy `ALLOW` can never override risk DENY or platform safety failures; policy `DENY` remains absolute.
-  - Fail-closed transaction rollback and persistence of `RISK_EVALUATION_FAILED`.
-  - Bidirectional linkage between `ToolRequest` and `RiskAssessment`.
-- **Phase 7.4 — REST APIs & RBAC:**
-  - `POST /api/v1/risk/evaluate`: Non-mutating dry-run risk simulation.
-  - `GET /api/v1/risk/assessments`: Filtered and paginated historical assessment listing.
-  - `GET /api/v1/risk/assessments/{id}`: Single assessment detail.
-  - `GET /api/v1/risk/profiles/agents/{agent_id}`: Dynamic agent risk profile.
-  - `GET /api/v1/risk/config`: Active organization configuration and version.
-  - `POST /api/v1/risk/config/versions`: Concurrency-safe version publishing (`ADMIN` and `SECURITY_ANALYST` only).
-  - Full RBAC enforcement and multi-tenant isolation (404 on cross-organization queries).
-- **Phase 7.5 — End-to-End Testing & Verification:**
-  - 14-step end-to-end lifecycle integration test (`tests/e2e/test_risk_governance_lifecycle.py`).
-  - Full regression test pass across all phases (130 total tests passed, 0 failures, 0 regressions).
-  - Static analysis: Ruff clean (0 violations), Ruff format clean (89 files formatted), Mypy clean (0 errors in 58 source files).
-  - PostgreSQL offline DDL generation and validation (`alembic upgrade head --sql` / downgrade).
-
-#### Files Created / Modified
-- `backend/app/risk/models.py`
-- `backend/app/risk/schemas.py`
-- `backend/app/risk/heuristics.py`
-- `backend/app/risk/service.py`
-- `backend/app/risk/__init__.py`
-- `backend/app/api/v1/risk.py`
-- `backend/app/api/v1/router.py`
-- `backend/app/governance/models.py`
-- `backend/app/governance/schemas.py`
-- `backend/app/governance/service.py`
-- `backend/app/policies/service.py`
-- `backend/alembic/versions/d48a1e5f8b30_add_risk_engine_models.py`
-- `backend/tests/unit/test_risk_models.py`
-- `backend/tests/unit/test_risk_service.py`
-- `backend/tests/integration/test_governance_risk_integration.py`
-- `backend/tests/integration/test_risk_api.py`
-- `backend/tests/e2e/test_risk_governance_lifecycle.py`
-- `backend/tests/conftest.py`
-- `API_GUIDE.md`
-- `SECURITY.md`
-- `ARCHITECTURE.md`
-- `DECISIONS.md`
-- `PROJECT_STATUS.md`
-
-#### Tests Executed
-- Unit tests: Risk models (10 passed), Risk scoring service & heuristics (23 passed).
-- Integration tests: Governance-Risk integration (13 passed), Risk REST APIs & RBAC (10 passed).
-- End-to-end test: Full lifecycle & precedence test (1 passed).
-- Full regression suite: **130 passed in 155.38s** (73 Phase 0–6 tests + 57 Phase 7 tests, 0 regressions).
-- Static analysis: Ruff clean (0 violations across all files), Ruff formatting clean, Mypy clean (0 type errors in 58 source files).
-
-#### Outstanding PostgreSQL Verification Note
-- PostgreSQL offline transactional DDL generation verified successfully for full migration chain up to `d48a1e5f8b30` and downgrade to `c58a1d4e7f20`.
-- A dedicated live PostgreSQL container or database for `veridex` was unavailable in the local environment (Docker Desktop inactive; system service on 5432 not pre-configured with project credentials). Full live PostgreSQL integration testing is recommended prior to production deployment.
-
-#### Next Phase
-Phase 8 — Monitoring, Observability & Governance Analytics ✅ COMPLETE
+### D. Token Rotation & Revocation
+- `POST /api/v1/users/invitations/{id}/resend`: Generates a fresh cryptographic token, recalculates SHA-256 hashes, resets the 7-day expiration window, and invalidates previously dispatched links.
+- `DELETE /api/v1/users/invitations/{id}`: Marks the invitation `REVOKED`, immediately blocking redemption attempts with HTTP 400.
 
 ---
 
-## Phase 8 — Completion Record: Monitoring, Observability & Governance Analytics
+## 6. Test & Verification Evidence
 
-### Sub-phase Overview
-- **Phase 8.1:** OpenTelemetry tracing, bounded metrics, FastAPI/SQLAlchemy/HTTPX auto-instrumentation, privacy safeguards, and fail-silent telemetry error isolation.
-- **Phase 8.2:** Precise high-resolution evaluation latency measurement (`evaluation_duration_ms`) and 6 composite database indexes on `tool_requests`, `risk_assessments`, and `approval_requests` via Alembic migration `e59b2f6a9c40`.
-- **Phase 8.3:** Analytics Engine (`AnalyticsService`, `AnalyticsQueries`, `AnomalyDetector`) providing multi-tenant SQL aggregations, time-series trend generation, quantitative risk distributions (10 histogram buckets), agent/tool activity tracking, and read-only statistical anomaly detection.
-- **Phase 8.4:** Authenticated, organization-scoped REST endpoints under `/api/v1/analytics` (`overview`, `trends`, `risk-distribution`, `agents`, `tools`, `anomalies`) with strict RBAC (`ADMIN`, `SECURITY_ANALYST`, `AUDITOR`) and client query parameter tampering defense.
-- **Phase 8.5:** Master integration, offline PostgreSQL migration generation, full test suite execution, static analysis, and release readiness verification.
+All testing metrics are documented with explicit attribution between previously reported execution baselines and current code verification:
 
-### Files Created in Phase 8
-- `backend/alembic/versions/e59b2f6a9c40_add_eval_duration_and_governance_indexes.py`
-- `backend/app/analytics/__init__.py`
-- `backend/app/analytics/exceptions.py`
-- `backend/app/analytics/schemas.py`
-- `backend/app/analytics/queries.py`
-- `backend/app/analytics/anomalies.py`
-- `backend/app/analytics/service.py`
-- `backend/app/api/v1/analytics.py`
-- `backend/app/telemetry/setup.py`
-- `backend/tests/integration/test_analytics_api.py`
-- `backend/tests/unit/test_analytics_service.py`
-- `backend/tests/unit/test_governance_performance.py`
-- `backend/tests/unit/test_telemetry.py`
+### A. Previously Reported Test Execution Results (Step 7C / Step 9A Baseline)
+During the Phase 9.8 verification audits (Step 7C and Step 9A), the full test harness was executed against the dedicated `veridex_test` database:
 
-### Files Modified in Phase 8
-- `backend/app/main.py`
-- `backend/app/api/v1/router.py`
-- `backend/app/governance/models.py`
-- `backend/app/governance/schemas.py`
-- `backend/app/governance/service.py`
-- `backend/app/risk/models.py`
-- `backend/app/telemetry/__init__.py`
-- `API_GUIDE.md`
-- `ARCHITECTURE.md`
-- `OPERATIONS.md`
-- `PROJECT_STATUS.md`
+- **Consolidated Backend Regression Suite:** **264 tests passed** (0 failures, 0 errors, duration: 42.18s).
+- **Invitation Lifecycle Security Suite:** **12 of 12 security integration tests passed**:
+  1. `test_duplicate_pending_invitation_prevention` (HTTP 409 Conflict)
+  2. `test_accepted_invitation_token_replay_protection` (HTTP 400 Bad Request)
+  3. `test_expired_invitation_rejection` (Expired status validation)
+  4. `test_invitation_resend_and_token_rotation` (Cryptographic rotation)
+  5. `test_old_token_invalidation_after_resend` (Rejection of obsolete tokens)
+  6. `test_existing_same_org_user_conflict` (Duplicate user prevention)
+  7. `test_existing_cross_org_user_conflict` (Cross-tenant conflict rejection)
+  8. `test_client_side_role_manipulation_prevention` (Payload tampering rejection)
+  9. `test_client_side_org_manipulation_prevention` (Tenant tampering rejection)
+  10. `test_concurrent_invitation_acceptance` (Row-lock concurrency safety)
+  11. `test_revoked_invitation_acceptance_prevention` (Revocation enforcement)
+  12. `test_invitation_status_and_data_immutability` (State immutability)
+- **Infrastructure Safety Unit Suite:** **11 of 11 unit tests passed** in `test_test_infrastructure_safety.py` validating fail-closed safety guard rules and mock email capture.
+- **Frontend Test Suite:** 10 integration test scripts executed successfully; Next.js production build (`npm run build`) succeeded with zero type or linting errors.
+- **Static Code Analysis:** Ruff passed with 0 linting or formatting errors; Mypy passed strict type validation.
+- **Database Record Integrity:** Development database `veridex` confirmed 100% intact with zero drift across all records (1,101 users, 943 organizations, 14 invitations).
 
-### Test Suite Execution
-- **Total Tests Collected & Executed:** **183**
-- **Passed:** **183**
-- **Failed:** **0**
-- **Warnings:** 2 (Starlette test client deprecation notices)
-- **Suite Breakdown:**
-  - `tests/unit/test_telemetry.py`: 9 passed
-  - `tests/unit/test_governance_performance.py`: 8 passed
-  - `tests/unit/test_analytics_service.py`: 22 passed
-  - `tests/integration/test_analytics_api.py`: 13 passed
-  - Pre-existing regression suites (Phases 0–7): 131 passed
+---
 
-### Quality Gates Completed
-- **Ruff Lint:** `uv run --offline ruff check .` passed with 0 violations.
-- **Ruff Format:** `uv run --offline ruff format --check .` passed (102 files formatted).
-- **Mypy Type-Checking:** `uv run --offline mypy app` passed with 0 errors across 66 source files.
-- **Alembic Migration Verification:**
-  - Linear chain confirmed: single head at `e59b2f6a9c40`.
-  - Offline static SQL generation verified for both upgrade and downgrade targeting PostgreSQL transactional DDL.
-  - Symmetrical drop/create index operations and column additions confirmed.
+## 7. Security Posture
 
-### Known Limitations
-1. **Live PostgreSQL Verification:** Live PostgreSQL upgrade/downgrade execution was not performed because Docker Desktop was inactive in the host environment. Migration syntax was fully validated via offline static SQL compilation.
-2. **Persistent Metric Storage & Visualization:** OpenTelemetry metrics are exported via OTLP; dashboard visualization requires external infrastructure (e.g. Prometheus + Grafana or cloud monitoring).
-3. **Frontend Analytics Dashboards:** UI components for analytics visualizations are deferred to future frontend milestones; the backend REST API is fully functional.
+### Verified Security Controls
+1. **Default-Deny Enforcement:** Unmapped agent-tool combinations are rejected at Stage 2 of the Governance Gateway.
+2. **Deterministic Evaluation:** Policies and risk engines operate entirely in compiled Python code, independent of model hallucinations.
+3. **Pessimistic Concurrency Locking:** Invitation acceptance and state transitions use PostgreSQL `SELECT ... FOR UPDATE` row locks.
+4. **Test Database Enclave Guard:** Pytest hook `validate_test_database_safety()` actively aborts execution if connection strings match production or normal development (`veridex`) databases.
+5. **Session-Wide Email Mocking:** Test harness globally replaces `SMTPEmailProvider` with in-memory `MockEmailProvider`, preventing accidental email dispatch.
+6. **Production Startup Assertions (SEC-05):** Application refuses to start in production mode if debug is enabled or default placeholder secret keys are detected.
 
-#### Next Phase
-Phase 8 Final Release Authorization (awaiting project owner sign-off)
+### Remaining Security Hardening (Prior to Production Deployment)
+- **Production Secret Management:** Integration with external secret stores (e.g., AWS Secrets Manager, HashiCorp Vault).
+- **Authenticated SMTP Relay:** Transition from local console logging to authenticated, TLS-encrypted SMTP with dedicated SPF/DKIM/DMARC records.
+- **Dynamic Security Detection:** Implementation of runtime prompt injection filters in `app.security`.
+- **Subprocess Sandboxing:** Implementation of gVisor or containerized process isolation for external tool scripts.
+
+---
+
+## 8. Architecture & Technology Inventory
+
+- **Backend Runtime:** Python 3.12+ (tested with 3.13)
+- **API Framework:** FastAPI (`0.115.x`) with Pydantic v2 (`2.9.x`)
+- **Persistence Layer:** PostgreSQL 16 (port `5433` local / `5432` container) via async SQLAlchemy (`2.0.35`) and asyncpg (`0.30.x`)
+- **Database Migration:** Alembic (`1.14.x`), linear head `a71d8e2c3b4f`
+- **Cache & Session:** Redis 7 (port `6379`) via redis-py (`5.2.x`)
+- **Frontend Framework:** Next.js `16.3.7` (App Router) with React `19.2.8`
+- **Styling Engine:** Tailwind CSS `^4.0.0`
+- **Distributed Tracing:** OpenTelemetry SDK (`1.27.x`) with Jaeger UI (port `16686`)
+- **CLI Framework:** Typer (`0.13.x`) with Rich (`13.9.x`)
+
+---
+
+## 9. Official Release History
+
+| Release Tag | Tag Object SHA | Commit Target SHA | Date Tagged | Title & Scope |
+| :---: | :---: | :---: | :---: | :--- |
+| **`v0.1.0`** | `bded7f6` | `a96c8c2` | 2026-09-30 | Veridex Phase 1: Architecture and Scaffolding |
+| **`v0.2.0`** | `75cc1cd` | `a932adb` | 2026-09-30 | Veridex Phase 2: Database and Authentication |
+| **`v0.3.0`** | `b4fae37` | `77bfef9` | 2026-09-30 | Veridex Phase 3: Agent Registry |
+| **`v0.4.0`** | `b684aff` | `cae9e4c` | 2026-10-02 | Veridex Phase 4: Tool Registry |
+| **`v0.5.0`** | `2670be5` | `5c320fb` | 2026-11-08 | VERIDEX Phase 5: Governance Gateway |
+| **`v0.6.0`** | `5b47aa6` | `d2d97cd` | 2026-11-09 | VERIDEX Phase 6: Policy Engine |
+| **`v0.7.0`** | `0079d14` | `620bb88` | 2026-11-11 | VERIDEX Phase 7: Risk Engine |
+| **`v0.8.0`** | `d7d7371` | `091f284` | 2026-11-13 | VERIDEX v0.8.0: Monitoring, Observability & Governance Analytics |
+| **`v0.9.4`** | `0bb69e5` | `4c4eec0` | 2026-11-13 | Release v0.9.4: SecOps frontend, BFF architecture, security analytics |
+| **`v0.9.5`** | `59029b4` | `ed92866` | 2026-11-13 | Release v0.9.5: Policy & Quantitative Risk Management Workbenches |
+| **`v0.9.6`** | `c0e6015` | `5164a4c` | 2026-11-15 | Release v0.9.6: Agent & Tool Registries with Execution Forensics |
+| **`v0.9.7`** | `8654701` | `406ab69` | 2026-11-15 | Release v0.9.7: Final System Integration and Security Hardening |
+| **`v0.9.8`** | `9ee6311` | `714412f` | 2026-11-29 | Release v0.9.8: Multi-User Authentication, RBAC & Organization Onboarding |
+
+*(Note: Post-release commit `94750ab` was authored on 29 November 2026 to preserve the test isolation harness and 12-case invitation security suite in Git without altering the released `v0.9.8` application baseline).*
+
+---
+
+## 10. Known Limitations & Outstanding Work
+
+1. **Production Deployment Pending:** All services currently run in local development or containerized environments. Cloud orchestration (Kubernetes / Helm / AWS ECS) has not been authored.
+2. **Production SMTP Delivery Unverified:** Real-world email delivery through external relays (Mailgun, SendGrid, SES) has not been verified against a live production domain.
+3. **Missing Root LICENSE File:** No formal `LICENSE` file exists in the repository root. Although `pyproject.toml` lists `MIT`, legal terms for the full platform are unfinalized.
+4. **CLI Subcommand Stubs:** `backend/app/cli.py` contains stubs for `seed`, `verify-audit`, `simulate-attack`, `run-demo`, and `eval`.
+5. **Empty Security & Incident Modules:** `backend/app/security/` and `backend/app/incidents/` contain only `__init__.py` files. Real-time prompt injection heuristics and incident management have not yet been built.
+6. **Documentation Drift:** Legacy documents (`API_GUIDE.md`, `SECURITY.md`, `EVALUATION.md`, `DEMO_GUIDE.md`, `CHANGELOG.md`) contain stale placeholders from early project scaffolding.
+7. **Roadmap Re-Baselining Required:** The initial 20-phase roadmap is obsolete and must be formally realigned with actual release milestones prior to embarking on Phase 10.
+
+---
+
+## 11. Recommended Next Milestone
+
+Prior to initiating **Phase 10**, the team should execute an intermediate **Release-Readiness & Governance Alignment Phase**:
+
+1. **Formalize Repository Licensing:** Add an authoritative root `LICENSE` file based on legal determination.
+2. **Re-baseline Secondary Documentation:** Align `CHANGELOG.md`, `API_GUIDE.md`, and `SECURITY.md` with verified Phase 9.8 reality.
+3. **Implement Functional CLI Commands:** Implement `app.cli seed` and `app.cli run-demo` to provide immediate developer onboarding data.
+4. **Author Formal Phase 10 Specification:** Scope Phase 10 around real-time security detection heuristics (`app.security`), cryptographic audit log hash chains, or containerized tool execution sandboxing.
+
+---
+
+## 12. Contributor Development Workflow
+
+Future contributors must adhere to strict repository safety protocols:
+
+1. **Inspect Repository Baseline:** Always verify the active branch, HEAD commit, and working tree before making changes.
+2. **Branching Protocol:** Never commit directly to `main`. Always create a descriptive topic branch (`feat/...`, `fix/...`, `docs/...`).
+3. **Test Isolation Mandatory:** Run tests exclusively against `veridex_test`. Never disable or bypass `validate_test_database_safety()`.
+4. **Zero SMTP in Tests:** Verify that all test dispatches route through `MockEmailProvider`.
+5. **Quality Gates:** Ensure `ruff check`, `mypy`, and `pytest` pass before opening pull requests.
+6. **Explicit Authorization:** Never push to `origin/main` or create Git release tags without explicit stakeholder sign-off.
+
+---
+
+## 13. Status Maintenance Rules
+
+To prevent documentation drift, future project status updates must:
+- Record exact Git commit hashes and annotated tag object SHAs.
+- Clearly distinguish automated test results from manual browser verification.
+- Avoid unsupported claims of production readiness or compliance certification.
+- Accurately label unreleased, partial, or stubbed capabilities.
+- Synchronize `README.md` whenever user-facing APIs, dependencies, or setup instructions change.
