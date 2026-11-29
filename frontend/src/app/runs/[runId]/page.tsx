@@ -13,17 +13,17 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/components/auth/auth-context";
 import { canManageRuns } from "@/lib/permissions";
-import { fetchRun, fetchRunInvocations, invokeTool, updateRunStatus, RunApiError } from "@/lib/runs/runs-api";
+import { fetchRun, fetchRunInvocations, updateRunStatus, RunApiError } from "@/lib/runs/runs-api";
 import type {
   AgentRunResponse,
   AgentRunStatusUpdate,
-  ToolInvocationRequest,
   ToolRequestResponse,
 } from "@/types/runs";
 import { RunStatusBadge } from "@/components/runs/run-status-badge";
 import { InvocationTimeline } from "@/components/runs/invocation-timeline";
 import { InvocationDetailDrawer } from "@/components/runs/invocation-detail-drawer";
 import { RunModal } from "@/components/runs/run-modal";
+import { InvokeToolModal } from "@/components/runs/invoke-tool-modal";
 import { formatDate, sanitizeExecutionError } from "@/lib/runs/runs-formatters";
 import { formatEnvironment } from "@/lib/agents/agents-formatters";
 
@@ -48,13 +48,6 @@ export default function RunDetailsPage({ params }: RunDetailsPageProps) {
   const [selectedInvocation, setSelectedInvocation] = useState<ToolRequestResponse | null>(null);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [isInvokeModalOpen, setIsInvokeModalOpen] = useState(false);
-
-  // Invoke Tool Form state
-  const [invokeToolId, setInvokeToolId] = useState("");
-  const [invokeVersionId, setInvokeVersionId] = useState("");
-  const [invokeArgsJson, setInvokeArgsJson] = useState('{\n  "query": "SELECT * FROM audit_logs"\n}');
-  const [invokeSubmitting, setInvokeSubmitting] = useState(false);
-  const [invokeError, setInvokeError] = useState<string | null>(null);
 
   // Load run and invocations
   const loadForensicsData = React.useCallback(async () => {
@@ -114,48 +107,6 @@ export default function RunDetailsPage({ params }: RunDetailsPageProps) {
   async function handleUpdateStatus(id: string, payload: AgentRunStatusUpdate) {
     const updated = await updateRunStatus(id, payload);
     setRun(updated);
-  }
-
-  // Handle invoking tool within active run
-  async function handleInvokeTool(e: React.FormEvent) {
-    e.preventDefault();
-    if (!run) return;
-    if (!invokeToolId.trim() || !invokeVersionId.trim()) {
-      setInvokeError("Tool UUID and Tool Version UUID are required.");
-      return;
-    }
-
-    let parsedArgs: Record<string, unknown> = {};
-    if (invokeArgsJson.trim()) {
-      try {
-        parsedArgs = JSON.parse(invokeArgsJson);
-      } catch {
-        setInvokeError("Arguments must be valid JSON.");
-        return;
-      }
-    }
-
-    setInvokeSubmitting(true);
-    setInvokeError(null);
-    try {
-      const payload: ToolInvocationRequest = {
-        agent_id: run.agent_id,
-        tool_id: invokeToolId.trim(),
-        tool_version_id: invokeVersionId.trim(),
-        arguments: parsedArgs,
-      };
-
-      await invokeTool(run.id, payload);
-      setIsInvokeModalOpen(false);
-      // Reload timeline
-      const updatedInvocations = await fetchRunInvocations(run.id, 100, 0);
-      setInvocations(updatedInvocations.items);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to dispatch tool invocation";
-      setInvokeError(msg);
-    } finally {
-      setInvokeSubmitting(false);
-    }
   }
 
   // VIEWER role block
@@ -365,89 +316,15 @@ export default function RunDetailsPage({ params }: RunDetailsPageProps) {
 
       {/* Invoke Tool Dialog */}
       {isInvokeModalOpen && run && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg rounded-2xl bg-gray-900 border border-gray-800 shadow-2xl p-6 overflow-hidden">
-            <div className="flex items-center justify-between pb-4 border-b border-gray-800">
-              <div>
-                <h3 className="text-base font-semibold text-white">Invoke Tool in Active Session</h3>
-                <p className="text-xs text-gray-400 mt-0.5 font-mono">Run: {run.id.slice(0, 8)}...</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsInvokeModalOpen(false)}
-                className="text-gray-400 hover:text-white p-1"
-              >
-                ✕
-              </button>
-            </div>
-
-            {invokeError && (
-              <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
-                {invokeError}
-              </div>
-            )}
-
-            <form onSubmit={handleInvokeTool} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
-                  Tool UUID <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={invokeToolId}
-                  onChange={(e) => setInvokeToolId(e.target.value)}
-                  placeholder="e.g. 11111111-2222-3333-4444-555555555555"
-                  className="w-full px-3 py-2 rounded-xl bg-gray-950 border border-gray-800 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
-                  Tool Version UUID <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={invokeVersionId}
-                  onChange={(e) => setInvokeVersionId(e.target.value)}
-                  placeholder="e.g. 66666666-7777-8888-9999-000000000000"
-                  className="w-full px-3 py-2 rounded-xl bg-gray-950 border border-gray-800 text-xs text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
-                  Invocation Arguments (JSON)
-                </label>
-                <textarea
-                  rows={4}
-                  value={invokeArgsJson}
-                  onChange={(e) => setInvokeArgsJson(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-gray-950 border border-gray-800 text-xs text-purple-300 placeholder-gray-600 focus:outline-none focus:border-purple-500 font-mono"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-800">
-                <button
-                  type="button"
-                  onClick={() => setIsInvokeModalOpen(false)}
-                  disabled={invokeSubmitting}
-                  className="py-2 px-4 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={invokeSubmitting}
-                  className="py-2 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-medium transition-colors shadow-sm shadow-purple-600/20"
-                >
-                  {invokeSubmitting ? "Invoking..." : "Dispatch Invocation"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <InvokeToolModal
+          isOpen={isInvokeModalOpen}
+          run={run}
+          onClose={() => setIsInvokeModalOpen(false)}
+          onSuccess={async () => {
+            const updatedInvocations = await fetchRunInvocations(run.id, 100, 0);
+            setInvocations(updatedInvocations.items);
+          }}
+        />
       )}
     </AppShell>
   );

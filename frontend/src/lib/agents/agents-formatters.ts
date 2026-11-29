@@ -64,23 +64,28 @@ export function formatAgentVersionStatus(status: AgentVersionStatus): StatusBadg
   }
 }
 
-export function formatRiskTier(tier: AgentRiskTier): { label: string; badgeClass: string } {
-  switch (tier) {
+export function formatRiskTier(tier: AgentRiskTier | string): { label: string; badgeClass: string } {
+  const normalized = String(tier || "").toUpperCase();
+  switch (normalized) {
+    case "CRITICAL":
     case "TIER_4":
       return {
         label: "Tier 4 (Critical)",
         badgeClass: "bg-rose-500/10 text-rose-400 border-rose-500/20",
       };
+    case "HIGH":
     case "TIER_3":
       return {
         label: "Tier 3 (High)",
         badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/20",
       };
+    case "MEDIUM":
     case "TIER_2":
       return {
         label: "Tier 2 (Moderate)",
         badgeClass: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
       };
+    case "LOW":
     case "TIER_1":
     default:
       return {

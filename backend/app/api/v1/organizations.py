@@ -1,6 +1,7 @@
 """Organization management API routes."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -17,7 +18,7 @@ router = APIRouter(prefix="/organizations", tags=["organizations"])
 class OrganizationResponse(BaseModel):
     """Organization response schema."""
 
-    id: str
+    id: UUID
     name: str
     slug: str
     status: str

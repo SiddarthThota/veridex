@@ -132,6 +132,54 @@ async def test_create_agent_success(client: AsyncClient, admin_token: str) -> No
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("risk_tier", ["LOW", "MEDIUM", "HIGH", "CRITICAL"])
+async def test_create_agent_all_valid_risk_tiers(client: AsyncClient, admin_token: str, risk_tier: str) -> None:
+    """Verify that all four backend-supported risk tiers (LOW, MEDIUM, HIGH, CRITICAL) succeed."""
+    response = await client.post(
+        "/api/v1/agents",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "name": f"Agent Risk {risk_tier}",
+            "description": f"Agent registered with {risk_tier} risk tier",
+            "environment": "DEVELOPMENT",
+            "risk_tier": risk_tier,
+            "model_provider": "openai",
+            "model_name": "gpt-4o",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["risk_tier"] == risk_tier
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "invalid_tier",
+    ["TIER_1", "TIER_2", "TIER_3", "TIER_4", "INVALID", "", "MODERATE", "low"],
+)
+async def test_create_agent_invalid_risk_tier_rejected(
+    client: AsyncClient, admin_token: str, invalid_tier: str
+) -> None:
+    """Verify that legacy, malformed, or invalid risk tiers are strictly rejected with 422."""
+    response = await client.post(
+        "/api/v1/agents",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "name": f"Invalid Agent {invalid_tier}",
+            "description": "Testing invalid risk tier rejection",
+            "environment": "DEVELOPMENT",
+            "risk_tier": invalid_tier,
+            "model_provider": "openai",
+            "model_name": "gpt-4o",
+        },
+    )
+    assert response.status_code == 422
+    err_body = response.json()
+    detail_str = str(err_body)
+    assert "LOW" in detail_str and "CRITICAL" in detail_str
+
+
+@pytest.mark.asyncio
 async def test_create_agent_duplicate_name(client: AsyncClient, admin_token: str) -> None:
     payload = {
         "name": "Test Agent Duplicate",

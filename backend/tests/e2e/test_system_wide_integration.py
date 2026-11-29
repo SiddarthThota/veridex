@@ -135,6 +135,7 @@ def _setup_mock_db_add(mock_db: AsyncMock) -> None:
     def _mock_add(entity: Any) -> None:
         if hasattr(entity, "id") and getattr(entity, "id", None) is None:
             entity.id = uuid.uuid4()
+
     mock_db.add = MagicMock(side_effect=_mock_add)
 
 

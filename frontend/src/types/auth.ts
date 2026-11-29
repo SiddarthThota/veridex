@@ -10,10 +10,12 @@ export type UserStatus = "active" | "inactive" | "suspended";
 export interface User {
   id: string; // UUID
   organization_id: string; // UUID
+  organization_name?: string | null;
   email: string;
   display_name: string;
   role: UserRole;
   status: string;
+  is_verified?: boolean;
 }
 
 export interface Organization {

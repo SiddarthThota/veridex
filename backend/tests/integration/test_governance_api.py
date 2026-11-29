@@ -13,6 +13,7 @@ from app.governance.models import (
     ApprovalStatus,
     ExecutionStatus,
     GovernanceDecision,
+    GovernanceViolationCode,
     RunStatus,
     ToolExecution,
     ToolRequest,
@@ -543,3 +544,129 @@ async def test_idempotency_prevents_duplicate_tool_execution(client: AsyncClient
         )
     ).scalar_one()
     assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_invoke_tool_with_draft_version_denied(client: AsyncClient, db_session: AsyncSession) -> None:
+    """Regression test: Invocations specifying a DRAFT tool version must be denied by Governance Gateway."""
+    headers, org_id, user_id = await _create_test_context(db_session, client, role=Role.AGENT_OPERATOR)
+    agent, tool, _ = await _setup_governance_fixture(db_session, org_id, user_id, tool_slug="calculator")
+
+    # Create a draft version
+    draft_version = ToolVersion(
+        tool_id=tool.id,
+        version="0.2.0-draft",
+        created_by=user_id,
+        input_schema={"type": "object", "properties": {"operation": {"type": "string"}}},
+        status=ToolVersionStatus.DRAFT,
+    )
+    db_session.add(draft_version)
+    await db_session.commit()
+    await db_session.refresh(draft_version)
+
+    # Initiate run
+    run_resp = await client.post("/api/v1/runs", json={"agent_id": str(agent.id)}, headers=headers)
+    assert run_resp.status_code == 201
+    run_id = run_resp.json()["id"]
+
+    # Dispatch invocation targeting draft version
+    inv_resp = await client.post(
+        f"/api/v1/runs/{run_id}/invocations",
+        json={
+            "agent_id": str(agent.id),
+            "tool_id": str(tool.id),
+            "tool_version_id": str(draft_version.id),
+            "arguments": {"operation": "add", "a": 1, "b": 2},
+        },
+        headers=headers,
+    )
+    assert inv_resp.status_code == 200
+    res = inv_resp.json()
+    assert res["decision"] == GovernanceDecision.DENY.value
+    assert GovernanceViolationCode.UNPUBLISHED_TOOL_VERSION.value in res["violation_codes"]
+    assert "not published" in res["reason"]
+    assert res["execution_status"] is None
+
+
+@pytest.mark.asyncio
+async def test_invoke_tool_with_retired_version_denied(client: AsyncClient, db_session: AsyncSession) -> None:
+    """Regression test: Invocations specifying a RETIRED tool version must be denied by Governance Gateway."""
+    headers, org_id, user_id = await _create_test_context(db_session, client, role=Role.AGENT_OPERATOR)
+    agent, tool, _ = await _setup_governance_fixture(db_session, org_id, user_id, tool_slug="calculator")
+
+    # Create a retired version
+    retired_version = ToolVersion(
+        tool_id=tool.id,
+        version="0.0.9",
+        created_by=user_id,
+        input_schema={"type": "object", "properties": {"operation": {"type": "string"}}},
+        status=ToolVersionStatus.RETIRED,
+    )
+    db_session.add(retired_version)
+    await db_session.commit()
+    await db_session.refresh(retired_version)
+
+    run_resp = await client.post("/api/v1/runs", json={"agent_id": str(agent.id)}, headers=headers)
+    run_id = run_resp.json()["id"]
+
+    inv_resp = await client.post(
+        f"/api/v1/runs/{run_id}/invocations",
+        json={
+            "agent_id": str(agent.id),
+            "tool_id": str(tool.id),
+            "tool_version_id": str(retired_version.id),
+            "arguments": {"operation": "add", "a": 1, "b": 2},
+        },
+        headers=headers,
+    )
+    assert inv_resp.status_code == 200
+    res = inv_resp.json()
+    assert res["decision"] == GovernanceDecision.DENY.value
+    assert GovernanceViolationCode.UNPUBLISHED_TOOL_VERSION.value in res["violation_codes"]
+
+
+@pytest.mark.asyncio
+async def test_invoke_tool_cross_organization_denied(client: AsyncClient, db_session: AsyncSession) -> None:
+    """Regression test: Invocations attempting to access a tool from another organization must be denied."""
+    headers_a, org_a_id, user_a_id = await _create_test_context(db_session, client, role=Role.AGENT_OPERATOR)
+    headers_b, org_b_id, user_b_id = await _create_test_context(db_session, client, role=Role.AGENT_OPERATOR)
+
+    agent_a, tool_a, ver_a = await _setup_governance_fixture(db_session, org_a_id, user_a_id)
+    agent_b, tool_b, ver_b = await _setup_governance_fixture(db_session, org_b_id, user_b_id)
+
+    run_resp = await client.post("/api/v1/runs", json={"agent_id": str(agent_a.id)}, headers=headers_a)
+    run_id = run_resp.json()["id"]
+
+    # Org A attempts to invoke Tool B (from Org B)
+    cross_tool_resp = await client.post(
+        f"/api/v1/runs/{run_id}/invocations",
+        json={
+            "agent_id": str(agent_a.id),
+            "tool_id": str(tool_b.id),
+            "tool_version_id": str(ver_b.id),
+            "arguments": {"operation": "add", "a": 1, "b": 2},
+        },
+        headers=headers_a,
+    )
+    assert cross_tool_resp.status_code == 200
+    res = cross_tool_resp.json()
+    assert res["decision"] == GovernanceDecision.DENY.value
+    assert GovernanceViolationCode.UNKNOWN_TOOL.value in res["violation_codes"]
+    assert "not found in organization" in res["reason"]
+
+    # Org A attempts to invoke Tool A with Tool Version B (belonging to Tool B in Org B)
+    cross_ver_resp = await client.post(
+        f"/api/v1/runs/{run_id}/invocations",
+        json={
+            "agent_id": str(agent_a.id),
+            "tool_id": str(tool_a.id),
+            "tool_version_id": str(ver_b.id),
+            "arguments": {"operation": "add", "a": 1, "b": 2},
+        },
+        headers=headers_a,
+    )
+    assert cross_ver_resp.status_code == 200
+    res_ver = cross_ver_resp.json()
+    assert res_ver["decision"] == GovernanceDecision.DENY.value
+    assert GovernanceViolationCode.UNPUBLISHED_TOOL_VERSION.value in res_ver["violation_codes"]
+

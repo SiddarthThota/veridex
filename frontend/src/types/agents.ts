@@ -8,7 +8,7 @@ export type AgentStatus = "DRAFT" | "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
 
 export type AgentEnvironment = "DEVELOPMENT" | "STAGING" | "PRODUCTION";
 
-export type AgentRiskTier = "TIER_1" | "TIER_2" | "TIER_3" | "TIER_4";
+export type AgentRiskTier = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 export type AgentVersionStatus = "DRAFT" | "PUBLISHED" | "RETIRED";
 

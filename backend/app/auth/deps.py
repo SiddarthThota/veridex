@@ -43,6 +43,26 @@ async def get_current_user(
     except ValueError:
         raise credentials_exception from None
 
+    # Check Redis token blacklist and session revocation
+    from app.auth.service import auth_service
+    from app.common.redis import get_redis_client
+
+    try:
+        redis = await get_redis_client()
+        if await auth_service.is_token_revoked(redis, token, payload):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session or token has been revoked",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Non-fatal if Redis is unreachable in basic unit environments
+        from app.common.logging import get_logger
+
+        get_logger("veridex.auth.deps").debug("Redis token blacklist check skipped: %s", exc)
+
     stmt = select(User).where(User.id == user_uuid)
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()

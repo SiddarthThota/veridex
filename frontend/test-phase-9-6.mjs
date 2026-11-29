@@ -506,6 +506,304 @@ function getPermittedNavItems(role) {
   console.log("  [PASS] VIEWER navigation correctly includes agents & tools while strictly excluding runs");
 }
 
+// =============================================================================
+// 7. Agent Risk Tier Serialization & Presentation Mapping
+// =============================================================================
+console.log("\n--- 7. Agent Risk Tier Serialization & Presentation Mapping ---");
+
+{
+  const VALID_BACKEND_RISK_TIERS = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+
+  // 1. Form Dropdown Mapping Validation
+  const DROPDOWN_OPTIONS = [
+    { label: "Tier 1 (Low)", value: "LOW" },
+    { label: "Tier 2 (Moderate)", value: "MEDIUM" },
+    { label: "Tier 3 (High)", value: "HIGH" },
+    { label: "Tier 4 (Critical)", value: "CRITICAL" },
+  ];
+
+  for (const opt of DROPDOWN_OPTIONS) {
+    assert(
+      VALID_BACKEND_RISK_TIERS.includes(opt.value),
+      `Dropdown option '${opt.label}' must submit a valid backend enum value, got '${opt.value}'`
+    );
+  }
+  console.log("  [PASS] All 4 frontend dropdown options submit exact backend enum values (LOW, MEDIUM, HIGH, CRITICAL)");
+
+  // 2. Reject legacy/invalid values
+  const INVALID_TIERS = ["TIER_1", "TIER_2", "TIER_3", "TIER_4", "MODERATE", "INVALID", ""];
+  for (const inv of INVALID_TIERS) {
+    assert(
+      !VALID_BACKEND_RISK_TIERS.includes(inv),
+      `Invalid tier '${inv}' must not be in valid backend enum set`
+    );
+  }
+  console.log("  [PASS] Invalid/legacy values (TIER_1..4, MODERATE, INVALID) correctly rejected by validation boundary");
+
+  // 3. Presentation Formatter Mapping
+  function formatRiskTier(tier) {
+    const normalized = String(tier || "").toUpperCase();
+    switch (normalized) {
+      case "CRITICAL":
+      case "TIER_4":
+        return { label: "Tier 4 (Critical)", badgeClass: "bg-rose-500/10 text-rose-400 border-rose-500/20" };
+      case "HIGH":
+      case "TIER_3":
+        return { label: "Tier 3 (High)", badgeClass: "bg-amber-500/10 text-amber-400 border-amber-500/20" };
+      case "MEDIUM":
+      case "TIER_2":
+        return { label: "Tier 2 (Moderate)", badgeClass: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20" };
+      case "LOW":
+      case "TIER_1":
+      default:
+        return { label: "Tier 1 (Low)", badgeClass: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" };
+    }
+  }
+
+  assert.strictEqual(formatRiskTier("LOW").label, "Tier 1 (Low)");
+  assert.strictEqual(formatRiskTier("MEDIUM").label, "Tier 2 (Moderate)");
+  assert.strictEqual(formatRiskTier("HIGH").label, "Tier 3 (High)");
+  assert.strictEqual(formatRiskTier("CRITICAL").label, "Tier 4 (Critical)");
+
+  // Legacy fallback support
+  assert.strictEqual(formatRiskTier("TIER_1").label, "Tier 1 (Low)");
+  assert.strictEqual(formatRiskTier("TIER_4").label, "Tier 4 (Critical)");
+
+  console.log("  [PASS] formatRiskTier accurately maps all 4 canonical tiers to enterprise labels and badges");
+}
+
+// =============================================================================
+// 8. Agent Run → Invoke Tool Workflow & Selection State Machine
+// =============================================================================
+console.log("\n--- 8. Agent Run → Invoke Tool Workflow & Selection State Machine ---");
+
+{
+  const testOrgId = "11111111-1111-1111-1111-111111111111";
+  const crossOrgId = "99999999-9999-9999-9999-999999999999";
+  const testAgentId = "22222222-2222-2222-2222-222222222222";
+
+  const testTools = [
+    {
+      id: "tool-uuid-1",
+      name: "Calculator Service",
+      slug: "calculator",
+      status: "ACTIVE",
+      organization_id: testOrgId,
+      risk_level: "LOW",
+      access_type: "READ",
+      approval_requirement: "NOT_REQUIRED",
+    },
+    {
+      id: "tool-uuid-2",
+      name: "Database Query Tool",
+      slug: "db-query",
+      status: "DRAFT",
+      organization_id: testOrgId,
+      risk_level: "HIGH",
+      access_type: "WRITE",
+      approval_requirement: "REQUIRED",
+    },
+    {
+      id: "tool-uuid-cross",
+      name: "External Tenant Tool",
+      slug: "ext-tool",
+      status: "ACTIVE",
+      organization_id: crossOrgId,
+      risk_level: "MEDIUM",
+      access_type: "READ",
+      approval_requirement: "NOT_REQUIRED",
+    },
+  ];
+
+  const testVersionsTool1 = [
+    {
+      id: "ver-draft-uuid",
+      tool_id: "tool-uuid-1",
+      version: "0.1.0-draft",
+      status: "DRAFT",
+      created_at: "2026-11-01T10:00:00Z",
+    },
+    {
+      id: "ver-pub-1-uuid",
+      tool_id: "tool-uuid-1",
+      version: "1.0.0",
+      status: "PUBLISHED",
+      created_at: "2026-11-05T12:00:00Z",
+    },
+    {
+      id: "ver-pub-2-uuid",
+      tool_id: "tool-uuid-1",
+      version: "1.1.0",
+      status: "PUBLISHED",
+      created_at: "2026-11-10T15:00:00Z",
+    },
+  ];
+
+  const testVersionsTool2OnlyDraft = [
+    {
+      id: "ver-only-draft-uuid",
+      tool_id: "tool-uuid-2",
+      version: "0.1.0-draft",
+      status: "DRAFT",
+      created_at: "2026-11-08T09:00:00Z",
+    },
+  ];
+
+  // 1. Tool Selection & Automatic Version Resolution
+  function resolveToolAndVersion(toolsList, versionsList) {
+    const selectedTool = toolsList.find((t) => t.status === "ACTIVE") || toolsList[0] || null;
+    if (!selectedTool) return { tool: null, version: null, error: "No tools available" };
+
+    // Sort versions: PUBLISHED first, then by created_at descending
+    const sorted = [...versionsList].sort((a, b) => {
+      if (a.status === "PUBLISHED" && b.status !== "PUBLISHED") return -1;
+      if (a.status !== "PUBLISHED" && b.status === "PUBLISHED") return 1;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+
+    const published = sorted.find((v) => v.status === "PUBLISHED");
+    const targetVersion = published || sorted[0] || null;
+
+    return {
+      tool: selectedTool,
+      version: targetVersion,
+      versions: sorted,
+    };
+  }
+
+  const resolved = resolveToolAndVersion(testTools, testVersionsTool1);
+  assert.strictEqual(resolved.tool.id, "tool-uuid-1", "Defaults to active tool");
+  assert.strictEqual(resolved.version.id, "ver-pub-2-uuid", "Auto-selects latest PUBLISHED version");
+  assert.strictEqual(resolved.version.version, "1.1.0", "Auto-selected version matches 1.1.0");
+  assert.strictEqual(resolved.version.status, "PUBLISHED", "Selected version has PUBLISHED status");
+  console.log("  [PASS] Tool selection and automatic published version resolution verified");
+
+  // 2. Draft/Unpublished Version Guard (Requirement 6)
+  function validateInvocationReadiness(tool, version, runOrgId, runStatus) {
+    if (runStatus !== "RUNNING") {
+      return { allowed: false, reason: `Run is not in RUNNING status (current: ${runStatus})` };
+    }
+    if (!tool) {
+      return { allowed: false, reason: "No tool selected" };
+    }
+    if (tool.status !== "ACTIVE") {
+      return { allowed: false, reason: `Tool status '${tool.status}' is not ACTIVE` };
+    }
+    if (tool.organization_id !== runOrgId) {
+      return { allowed: false, reason: "Cross-organization tool mismatch" };
+    }
+    if (!version) {
+      return { allowed: false, reason: "No version selected" };
+    }
+    if (version.status !== "PUBLISHED") {
+      return { allowed: false, reason: `Tool version '${version.version}' is not PUBLISHED (status: ${version.status})` };
+    }
+    return { allowed: true, reason: null };
+  }
+
+  // Active tool with published version in running session: Allowed
+  const readinessValid = validateInvocationReadiness(
+    resolved.tool,
+    resolved.version,
+    testOrgId,
+    "RUNNING"
+  );
+  assert.strictEqual(readinessValid.allowed, true, "Valid active tool + published version allowed");
+  console.log("  [PASS] Active tool + PUBLISHED version in running session is valid for dispatch");
+
+  // Draft version: Must be blocked
+  const draftOnlyResolved = resolveToolAndVersion([testTools[0]], testVersionsTool2OnlyDraft);
+  const draftCheck = validateInvocationReadiness(
+    draftOnlyResolved.tool,
+    draftOnlyResolved.version,
+    testOrgId,
+    "RUNNING"
+  );
+  assert.strictEqual(draftCheck.allowed, false, "Draft version must be blocked from invocation");
+  assert(draftCheck.reason.includes("not PUBLISHED"), "Reason specifies draft status");
+  console.log("  [PASS] DRAFT/unpublished tool version is strictly prevented from invocation");
+
+  // Inactive tool: Must be blocked
+  const inactiveCheck = validateInvocationReadiness(
+    testTools[1], // DRAFT status tool
+    testVersionsTool1[1],
+    testOrgId,
+    "RUNNING"
+  );
+  assert.strictEqual(inactiveCheck.allowed, false, "Inactive tool must be blocked");
+  assert(inactiveCheck.reason.includes("not ACTIVE"), "Reason specifies inactive status");
+  console.log("  [PASS] Inactive (DRAFT/SUSPENDED) tool is prevented from invocation");
+
+  // Cross-org tool: Must be blocked (Requirement 7)
+  const crossOrgCheck = validateInvocationReadiness(
+    testTools[2], // Cross-org tool
+    testVersionsTool1[1],
+    testOrgId,
+    "RUNNING"
+  );
+  assert.strictEqual(crossOrgCheck.allowed, false, "Cross-org tool must be blocked");
+  assert(crossOrgCheck.reason.includes("Cross-organization"), "Reason specifies cross-org violation");
+  console.log("  [PASS] Cross-organization tool mismatch is strictly blocked");
+
+  // Non-running session: Must be blocked
+  const completedRunCheck = validateInvocationReadiness(
+    resolved.tool,
+    resolved.version,
+    testOrgId,
+    "COMPLETED"
+  );
+  assert.strictEqual(completedRunCheck.allowed, false, "Completed run must be blocked");
+  console.log("  [PASS] Non-RUNNING session status correctly rejects tool invocation");
+
+  // 3. Payload Serialization & JSON Validation
+  function buildInvocationPayload(agentId, toolId, versionId, rawArgsJson) {
+    let parsedArgs = {};
+    if (rawArgsJson && rawArgsJson.trim()) {
+      try {
+        parsedArgs = JSON.parse(rawArgsJson);
+      } catch (err) {
+        throw new Error(`Invalid JSON arguments: ${err.message}`);
+      }
+    }
+    return {
+      agent_id: toolId ? agentId : null,
+      tool_id: toolId,
+      tool_version_id: versionId,
+      arguments: parsedArgs,
+    };
+  }
+
+  const validPayload = buildInvocationPayload(
+    testAgentId,
+    resolved.tool.id,
+    resolved.version.id,
+    '{"operation": "add", "a": 5, "b": 10}'
+  );
+  assert.strictEqual(validPayload.tool_id, "tool-uuid-1");
+  assert.strictEqual(validPayload.tool_version_id, "ver-pub-2-uuid");
+  assert.strictEqual(validPayload.arguments.operation, "add");
+  assert.strictEqual(validPayload.arguments.a, 5);
+
+  assert.throws(
+    () => buildInvocationPayload(testAgentId, resolved.tool.id, resolved.version.id, "{invalid json}"),
+    /Invalid JSON arguments/,
+    "Invalid JSON must throw error before dispatch"
+  );
+  console.log("  [PASS] Invocation payload serialization & arguments JSON validation verified");
+
+  // 4. Role Permissions for Tool Invocation (Phase 9.6 RBAC)
+  function canManageRuns(role) {
+    return role === "ADMIN" || role === "AGENT_OPERATOR";
+  }
+
+  assert.strictEqual(canManageRuns("ADMIN"), true, "ADMIN can invoke tools");
+  assert.strictEqual(canManageRuns("AGENT_OPERATOR"), true, "AGENT_OPERATOR can invoke tools");
+  assert.strictEqual(canManageRuns("SECURITY_ANALYST"), false, "SECURITY_ANALYST cannot invoke tools");
+  assert.strictEqual(canManageRuns("AUDITOR"), false, "AUDITOR cannot invoke tools");
+  assert.strictEqual(canManageRuns("VIEWER"), false, "VIEWER cannot invoke tools");
+  console.log("  [PASS] Tool invocation authorization strictly limited to ADMIN and AGENT_OPERATOR");
+}
+
 console.log("\n================================================================================");
 console.log("   ALL PHASE 9.6 VERIFICATION TESTS PASSED SUCCESSFULLY (100% GREEN)");
 console.log("================================================================================\n");

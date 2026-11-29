@@ -13,19 +13,41 @@
 
 import React, { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useAuth } from "@/components/auth/auth-context";
 import { getDefaultLandingRoute, canAccessPage, normalizePath } from "@/lib/permissions";
+import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import type { UserRole } from "@/types/auth";
+
+const QA_DEMO_ACCOUNTS = [
+  { role: "ADMIN" as UserRole, label: "Admin", email: "admin@veridex.internal", badge: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30" },
+  { role: "SECURITY_ANALYST" as UserRole, label: "Analyst", email: "analyst@veridex.internal", badge: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30" },
+  { role: "AUDITOR" as UserRole, label: "Auditor", email: "auditor@veridex.internal", badge: "bg-amber-500/20 text-amber-300 border-amber-500/30" },
+  { role: "AGENT_OPERATOR" as UserRole, label: "Operator", email: "operator@veridex.internal", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
+  { role: "VIEWER" as UserRole, label: "Viewer", email: "viewer@veridex.internal", badge: "bg-purple-500/20 text-purple-300 border-purple-500/30" },
+];
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { login: setAuthSession } = useAuth();
   const isExpired = searchParams.get("expired") === "true";
+  const isRegistered = searchParams.get("registered") === "true";
+  const isReset = searchParams.get("reset") === "true";
   const redirectParam = searchParams.get("next") || searchParams.get("redirect");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fillCredentials = (qaEmail: string) => {
+    setEmail(qaEmail);
+    setPassword("AdminPass123!");
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,9 +67,18 @@ function LoginForm() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.error?.message || "Invalid credentials or authentication failure.");
+        const errorMsg =
+          typeof data.error === "string"
+            ? data.error
+            : data.error?.message || data.detail || "Invalid credentials or authentication failure.";
+        setError(errorMsg);
         setLoading(false);
         return;
+      }
+
+      // Immediately establish the authenticated user context in AuthProvider before navigation
+      if (data.user) {
+        await setAuthSession(data.user);
       }
 
       // Successful login - retrieve assigned role
@@ -71,7 +102,7 @@ function LoginForm() {
       router.push(targetRoute);
       router.refresh();
     } catch {
-      setError("Unable to connect to authentication service. Please try again.");
+      setError("Unable to connect to authentication service. Please verify that the backend is running.");
       setLoading(false);
     }
   };
@@ -100,6 +131,28 @@ function LoginForm() {
         </div>
       )}
 
+      {/* Account Created Banner */}
+      {isRegistered && (
+        <div
+          role="alert"
+          className="mb-6 p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-start gap-2.5"
+        >
+          <span className="text-emerald-400 text-sm leading-none mt-0.5">✓</span>
+          <span>Account created successfully! Please sign in with your credentials.</span>
+        </div>
+      )}
+
+      {/* Password Reset Success Banner */}
+      {isReset && (
+        <div
+          role="alert"
+          className="mb-6 p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-start gap-2.5"
+        >
+          <span className="text-emerald-400 text-sm leading-none mt-0.5">✓</span>
+          <span>Password updated successfully! Please sign in with your new password.</span>
+        </div>
+      )}
+
       {/* Error Alert */}
       {error && (
         <div
@@ -124,7 +177,7 @@ function LoginForm() {
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="analyst@enterprise.internal"
+            placeholder="analyst@veridex.internal"
             className="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-800 rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
           />
         </div>
@@ -133,16 +186,41 @@ function LoginForm() {
           <label htmlFor="password" className="block text-xs font-medium text-gray-300 mb-1.5">
             Password
           </label>
-          <input
-            id="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••••••"
-            className="w-full px-3.5 py-2.5 bg-gray-950 border border-gray-800 rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-          />
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              className="w-full px-3.5 py-2.5 pr-10 bg-gray-950 border border-gray-800 rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-200"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs pt-1">
+          <label className="flex items-center gap-2 cursor-pointer text-gray-400 hover:text-gray-300 select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="w-3.5 h-3.5 rounded-sm bg-gray-950 border-gray-800 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span>Remember session</span>
+          </label>
+          <Link href="/forgot-password" className="text-indigo-400 hover:text-indigo-300 transition-colors">
+            Forgot password?
+          </Link>
         </div>
 
         <button
@@ -159,10 +237,45 @@ function LoginForm() {
             <span>Sign In to Console</span>
           )}
         </button>
+
+        {/* Create account link */}
+        <div className="text-center text-xs text-gray-400 pt-2">
+          Don&apos;t have an account?{" "}
+          <Link href="/register" className="text-indigo-400 hover:text-indigo-300 font-medium hover:underline">
+            Create account
+          </Link>
+        </div>
       </form>
 
+      {/* Quick QA Role Login Buttons (non-production only) */}
+      {process.env.NODE_ENV !== "production" && (
+        <div className="mt-6 pt-5 border-t border-gray-800/80">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider font-mono">
+              QA Quick Access
+            </p>
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700">
+              DEV / TEST
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {QA_DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.role}
+                type="button"
+                onClick={() => fillCredentials(acc.email)}
+                title={`Load credentials for ${acc.role} (${acc.email})`}
+                className={`px-1.5 py-1.5 rounded-md text-[10px] font-mono font-medium border text-center transition-opacity hover:opacity-100 opacity-80 ${acc.badge}`}
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Security notice footer */}
-      <div className="mt-8 pt-6 border-t border-gray-800/80 text-center">
+      <div className="mt-6 text-center">
         <p className="text-[11px] text-gray-500">
           Governed by VERIDEX AI Policy Engine. All authentication events and session tokens are
           cryptographically audited.

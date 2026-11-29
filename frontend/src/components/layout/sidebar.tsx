@@ -82,39 +82,55 @@ export function Sidebar({
 
       {/* Navigation List */}
       <nav
-        className="flex-1 py-4 px-3 space-y-1 overflow-y-auto"
+        className="flex-1 py-4 px-3 space-y-4 overflow-y-auto"
         aria-label="Main Security Operations Navigation"
       >
-        {permittedNavItems.map((item) => {
-          const active = isActive(item.href);
+        {(["Observability", "Governance", "Execution", "Administration"] as const).map((cat) => {
+          const itemsInCat = permittedNavItems.filter(
+            (item) => item.category === cat || (!item.category && cat === "Observability")
+          );
+          if (itemsInCat.length === 0) return null;
+
           return (
-            <Link
-              key={item.id}
-              href={item.href}
-              onClick={onMobileClose}
-              aria-current={active ? "page" : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group relative ${
-                active
-                  ? "bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shadow-sm shadow-indigo-500/10"
-                  : "text-gray-400 hover:text-gray-200 hover:bg-gray-900 border border-transparent"
-              } ${isCollapsed ? "justify-center px-2" : ""}`}
-              title={isCollapsed ? item.name : undefined}
-            >
-              <div
-                className={`flex-shrink-0 transition-colors ${
-                  active ? "text-indigo-400" : "text-gray-500 group-hover:text-gray-300"
-                }`}
-              >
-                <NavIcon name={item.icon} className="w-5 h-5" />
-              </div>
-
-              {!isCollapsed && <span className="truncate">{item.name}</span>}
-
-              {/* Active accent pill */}
-              {active && !isCollapsed && (
-                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-indigo-400 shadow-sm shadow-indigo-400/80" />
+            <div key={cat} className="space-y-1">
+              {!isCollapsed && (
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500 font-mono">
+                  {cat}
+                </div>
               )}
-            </Link>
+              {itemsInCat.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={onMobileClose}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors group relative ${
+                      active
+                        ? "bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shadow-xs shadow-indigo-500/10"
+                        : "text-gray-400 hover:text-gray-200 hover:bg-gray-900/80 border border-transparent"
+                    } ${isCollapsed ? "justify-center px-2 py-2.5" : ""}`}
+                    title={isCollapsed ? `${item.name} — ${item.description}` : undefined}
+                  >
+                    <div
+                      className={`flex-shrink-0 transition-colors ${
+                        active ? "text-indigo-400" : "text-gray-500 group-hover:text-gray-300"
+                      }`}
+                    >
+                      <NavIcon name={item.icon} className="w-5 h-5" />
+                    </div>
+
+                    {!isCollapsed && <span className="truncate">{item.name}</span>}
+
+                    {/* Active accent pill */}
+                    {active && !isCollapsed && (
+                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-indigo-400 shadow-xs shadow-indigo-400/80" />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
@@ -123,8 +139,8 @@ export function Sidebar({
       <div className="p-3 border-t border-gray-800/80 flex items-center justify-between">
         {!isCollapsed && (
           <div className="flex flex-col px-2">
-            <span className="text-[11px] text-gray-500 font-mono">Platform v0.8.0</span>
-            <span className="text-[10px] text-emerald-500 flex items-center gap-1.5 mt-0.5">
+            <span className="text-[11px] text-gray-400 font-mono">Platform v0.9.7</span>
+            <span className="text-[10px] text-emerald-400 flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Gateway Active
             </span>

@@ -153,12 +153,10 @@ async def test_concurrent_evaluations_no_cross_talk() -> None:
         tool_version_id = uuid.uuid4()
 
         # Alternate expected decisions: even numbers ALLOW, odd numbers REQUIRE_APPROVAL
-        require_approval = (i % 2 == 1)
+        require_approval = i % 2 == 1
         risk_score = 75 if require_approval else 25
         risk_level = RiskLevel.HIGH if require_approval else RiskLevel.LOW
-        approval_req = (
-            ToolApprovalRequirement.REQUIRED if require_approval else ToolApprovalRequirement.NOT_REQUIRED
-        )
+        approval_req = ToolApprovalRequirement.REQUIRED if require_approval else ToolApprovalRequirement.NOT_REQUIRED
 
         agent, tool, tool_version, perm = _build_test_harness(
             org_id=org_id,
@@ -167,21 +165,25 @@ async def test_concurrent_evaluations_no_cross_talk() -> None:
             tool_version_id=tool_version_id,
             approval_requirement=approval_req,
         )
-        scenarios.append({
-            "idx": i,
-            "org_id": org_id,
-            "agent_id": agent_id,
-            "tool_id": tool_id,
-            "tool_version_id": tool_version_id,
-            "agent": agent,
-            "tool": tool,
-            "tool_version": tool_version,
-            "permission": perm,
-            "risk_score": risk_score,
-            "risk_level": risk_level,
-            "expected_decision": GovernanceDecision.REQUIRE_APPROVAL if require_approval else GovernanceDecision.ALLOW,
-            "unique_marker": f"scenario-marker-{i}-{uuid.uuid4().hex[:8]}",
-        })
+        scenarios.append(
+            {
+                "idx": i,
+                "org_id": org_id,
+                "agent_id": agent_id,
+                "tool_id": tool_id,
+                "tool_version_id": tool_version_id,
+                "agent": agent,
+                "tool": tool,
+                "tool_version": tool_version,
+                "permission": perm,
+                "risk_score": risk_score,
+                "risk_level": risk_level,
+                "expected_decision": GovernanceDecision.REQUIRE_APPROVAL
+                if require_approval
+                else GovernanceDecision.ALLOW,
+                "unique_marker": f"scenario-marker-{i}-{uuid.uuid4().hex[:8]}",
+            }
+        )
 
     scenario_map = {s["org_id"]: s for s in scenarios}
 

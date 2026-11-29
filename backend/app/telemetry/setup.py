@@ -139,6 +139,21 @@ def record_tool_execution(
         logger.debug("Failed to record tool execution metrics (fail-silent): %s", exc)
 
 
+def _is_collector_reachable(endpoint: str, timeout_seconds: float = 0.2) -> bool:
+    """Check if the OpenTelemetry collector endpoint is accepting TCP connections."""
+    import socket
+    from urllib.parse import urlparse
+
+    try:
+        parsed = urlparse(endpoint if "//" in endpoint else f"//{endpoint}")
+        host = parsed.hostname or "localhost"
+        port = parsed.port or 4317
+        with socket.create_connection((host, port), timeout=timeout_seconds):
+            return True
+    except (OSError, TimeoutError):
+        return False
+
+
 def init_telemetry(
     app: FastAPI | None = None,
     engine: Any | None = None,
@@ -179,6 +194,13 @@ def init_telemetry(
         # 1. TracerProvider Setup
         tracer_provider = TracerProvider(resource=resource)
 
+        # Check collector availability to avoid connection-refused spam on local dev
+        collector_online = (
+            custom_span_processor is not None
+            or custom_span_exporter is not None
+            or _is_collector_reachable(settings.otel_exporter_endpoint)
+        )
+
         if custom_span_processor is not None:
             tracer_provider.add_span_processor(custom_span_processor)
         elif custom_span_exporter is not None:
@@ -186,7 +208,7 @@ def init_telemetry(
             from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 
             tracer_provider.add_span_processor(SimpleSpanProcessor(custom_span_exporter))
-        else:
+        elif collector_online:
             # Production BatchSpanProcessor with exact bounded capacities
             from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 
@@ -203,6 +225,11 @@ def init_telemetry(
                 export_timeout_millis=3000,
             )
             tracer_provider.add_span_processor(batch_processor)
+        else:
+            logger.info(
+                "OpenTelemetry collector not reachable at %s. Operating in local mode without remote trace export.",
+                settings.otel_exporter_endpoint,
+            )
 
         if force_reinit:
             from opentelemetry.util._once import Once
@@ -218,7 +245,7 @@ def init_telemetry(
         metric_readers: list[MetricReader] = []
         if custom_metric_reader is not None:
             metric_readers.append(custom_metric_reader)
-        else:
+        elif collector_online:
             from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 
             otlp_metric_exporter = OTLPMetricExporter(
@@ -232,6 +259,11 @@ def init_telemetry(
                 export_timeout_millis=3000,
             )
             metric_readers.append(periodic_reader)
+        else:
+            logger.info(
+                "OpenTelemetry collector not reachable at %s. Operating in local mode without remote metric export.",
+                settings.otel_exporter_endpoint,
+            )
 
         meter_provider = MeterProvider(
             resource=resource,

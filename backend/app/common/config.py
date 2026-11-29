@@ -35,6 +35,20 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_minutes: int = 10080  # 7 days
 
+    # Email Provider
+    email_provider: Literal["console", "mock", "smtp"] = "console"
+    smtp_host: str = "localhost"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_tls: bool = True
+    smtp_ssl: bool = False
+    smtp_timeout_seconds: int = 10
+    email_from: str = "noreply@veridex.internal"
+    email_verification_expire_hours: int = 24
+    invitation_expire_days: int = 7
+    frontend_base_url: str = "http://localhost:3000"
+
     # AI Provider
     ai_provider: Literal["mock", "openai"] = "mock"
     openai_api_key: str = ""

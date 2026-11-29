@@ -62,6 +62,12 @@ async def readiness_check(
     except Exception as e:
         checks["database"] = f"error: {type(e).__name__}"
 
+    # Check Redis
+    from app.common.redis import check_redis_health
+
+    redis_ok = await check_redis_health()
+    checks["redis"] = "ok" if redis_ok else "error: unreachable"
+
     overall_status = "ready" if all(v == "ok" for v in checks.values()) else "not_ready"
 
     return ReadinessResponse(

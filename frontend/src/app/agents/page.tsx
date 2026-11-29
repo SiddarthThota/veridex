@@ -180,10 +180,10 @@ export default function AgentsPage() {
             className="px-3 py-1.5 rounded-xl bg-gray-950 border border-gray-800 text-xs text-gray-300 focus:outline-none focus:border-cyan-500"
           >
             <option value="ALL">All Risk Tiers</option>
-            <option value="TIER_1">Tier 1 (Low)</option>
-            <option value="TIER_2">Tier 2 (Moderate)</option>
-            <option value="TIER_3">Tier 3 (High)</option>
-            <option value="TIER_4">Tier 4 (Critical)</option>
+            <option value="LOW">Tier 1 (Low)</option>
+            <option value="MEDIUM">Tier 2 (Moderate)</option>
+            <option value="HIGH">Tier 3 (High)</option>
+            <option value="CRITICAL">Tier 4 (Critical)</option>
           </select>
         </div>
       </div>

@@ -9,11 +9,8 @@
  */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { canAccessPage, getDefaultLandingRoute } from "@/lib/permissions";
+import { canAccessPage, getDefaultLandingRoute, PUBLIC_PATHS } from "@/lib/permissions";
 import { decryptSession, SESSION_COOKIE_NAME } from "@/lib/session";
-
-// Public routes accessible without authentication
-const PUBLIC_PATHS = new Set(["/login", "/403"]);
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -34,8 +31,8 @@ export async function middleware(request: NextRequest) {
 
   // 3. Handle public routes
   if (PUBLIC_PATHS.has(pathname)) {
-    // If authenticated user visits /login, redirect to their role landing route
-    if (isAuthenticated && pathname === "/login") {
+    // If authenticated user visits public auth screens, redirect to their role landing route
+    if (isAuthenticated && pathname !== "/403") {
       const target = getDefaultLandingRoute(session.user.role);
       return NextResponse.redirect(new URL(target, request.url));
     }

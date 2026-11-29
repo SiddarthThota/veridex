@@ -48,6 +48,28 @@ export function ToolDetailDrawer({
   const canMutate = canManageTools(user?.role);
   const [activeTab, setActiveTab] = useState<"overview" | "schemas" | "versions">("overview");
   const [selectedVersionForSchema, setSelectedVersionForSchema] = useState<ToolVersionResponse | null>(null);
+  const [copiedVersionId, setCopiedVersionId] = useState<string | null>(null);
+  const [copiedToolId, setCopiedToolId] = useState(false);
+
+  const handleCopyVersionId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedVersionId(id);
+      setTimeout(() => setCopiedVersionId((prev) => (prev === id ? null : prev)), 2000);
+    } catch {
+      // ignore clipboard error
+    }
+  };
+
+  const handleCopyToolId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedToolId(true);
+      setTimeout(() => setCopiedToolId(false), 2000);
+    } catch {
+      // ignore clipboard error
+    }
+  };
 
   if (!isOpen || !tool) return null;
 
@@ -205,7 +227,17 @@ export function ToolDetailDrawer({
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div>
                   <span className="text-gray-500 block mb-0.5">Tool UUID</span>
-                  <span className="font-mono text-gray-300 text-[11px] select-all">{tool.id}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-gray-300 text-[11px] select-all">{tool.id}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyToolId(tool.id)}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white transition-colors border border-gray-700/60 font-mono"
+                      title="Copy Tool UUID"
+                    >
+                      {copiedToolId ? "✓ Copied" : "Copy"}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <span className="text-gray-500 block mb-0.5">Organization ID</span>
@@ -293,21 +325,35 @@ export function ToolDetailDrawer({
                 </p>
               </div>
 
-              {versions.length > 1 && (
-                <select
-                  value={displayVersion?.id || ""}
-                  onChange={(e) => {
-                    const found = versions.find((v) => v.id === e.target.value);
-                    if (found) setSelectedVersionForSchema(found);
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-gray-950 border border-gray-800 text-xs text-amber-300 font-mono focus:outline-none"
-                >
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      Version {v.version} ({v.status})
-                    </option>
-                  ))}
-                </select>
+              {versions.length > 0 && (
+                <div className="flex items-center gap-2">
+                  {versions.length > 1 && (
+                    <select
+                      value={displayVersion?.id || ""}
+                      onChange={(e) => {
+                        const found = versions.find((v) => v.id === e.target.value);
+                        if (found) setSelectedVersionForSchema(found);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-gray-950 border border-gray-800 text-xs text-amber-300 font-mono focus:outline-none"
+                    >
+                      {versions.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          Version {v.version} ({v.status})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {displayVersion && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyVersionId(displayVersion.id)}
+                      className="text-[10px] px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors border border-gray-700/60 font-mono"
+                      title={`Copy UUID for Version ${displayVersion.version}`}
+                    >
+                      {copiedVersionId === displayVersion.id ? "✓ Copied" : "Copy UUID"}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -352,9 +398,9 @@ export function ToolDetailDrawer({
                   return (
                     <div
                       key={ver.id}
-                      className="p-4 flex items-center justify-between hover:bg-gray-900/40 transition-colors"
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-900/40 transition-colors"
                     >
-                      <div>
+                      <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-xs font-bold text-white">{ver.version}</span>
                           <span
@@ -364,14 +410,35 @@ export function ToolDetailDrawer({
                           </span>
                         </div>
                         {ver.description && (
-                          <div className="text-[11px] text-gray-400 mt-1">{ver.description}</div>
+                          <div className="text-[11px] text-gray-400">{ver.description}</div>
                         )}
-                        <div className="text-[10px] text-gray-500 mt-1">
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="text-[10px] uppercase font-semibold text-gray-500">Version UUID:</span>
+                          <span className="font-mono text-[11px] text-amber-300/90 bg-gray-900 px-2 py-0.5 rounded border border-gray-800 select-all">
+                            {ver.id}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyVersionId(ver.id)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white border border-gray-700/70 transition-colors font-mono"
+                            title="Copy Version UUID"
+                          >
+                            {copiedVersionId === ver.id ? (
+                              <>
+                                <span className="text-emerald-400">✓</span>
+                                <span className="text-emerald-300 font-semibold">Copied</span>
+                              </>
+                            ) : (
+                              <span>Copy UUID</span>
+                            )}
+                          </button>
+                        </div>
+                        <div className="text-[10px] text-gray-500">
                           Authored on {formatDate(ver.created_at)}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                         <button
                           type="button"
                           onClick={() => {

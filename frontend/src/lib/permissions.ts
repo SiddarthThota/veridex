@@ -21,6 +21,7 @@ export interface NavItemConfig {
   icon: string;
   description: string;
   allowedRoles: readonly UserRole[];
+  category?: "Observability" | "Governance" | "Execution" | "Administration";
 }
 
 /**
@@ -34,38 +35,16 @@ export const NAVIGATION_ITEMS: readonly NavItemConfig[] = [
     icon: "dashboard",
     description: "Security operations overview & governance analytics",
     allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+    category: "Observability",
   },
   {
-    id: "approvals",
-    name: "Approvals",
-    href: "/approvals",
-    icon: "approvals",
-    description: "Human-in-the-loop review queue for gated tool executions",
-    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
-  },
-  {
-    id: "runs",
-    name: "Agent Runs",
-    href: "/runs",
-    icon: "runs",
-    description: "Agent execution runs and tool invocation audit logs",
-    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
-  },
-  {
-    id: "agents",
-    name: "Agents",
-    href: "/agents",
-    icon: "agents",
-    description: "Registered AI agents, risk tiers, and tool bindings",
-    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
-  },
-  {
-    id: "tools",
-    name: "Tools",
-    href: "/tools",
-    icon: "tools",
-    description: "Governed tools, risk classifications, and versions",
-    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
+    id: "analytics",
+    name: "Analytics",
+    href: "/analytics",
+    icon: "analytics",
+    description: "Deep observability, latency percentiles & anomaly monitoring",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+    category: "Observability",
   },
   {
     id: "policies",
@@ -74,6 +53,16 @@ export const NAVIGATION_ITEMS: readonly NavItemConfig[] = [
     icon: "policies",
     description: "Declarative governance rules, condition trees, and simulations",
     allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
+    category: "Governance",
+  },
+  {
+    id: "approvals",
+    name: "Approvals",
+    href: "/approvals",
+    icon: "approvals",
+    description: "Human-in-the-loop review queue for gated tool executions",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
+    category: "Governance",
   },
   {
     id: "risk",
@@ -82,16 +71,93 @@ export const NAVIGATION_ITEMS: readonly NavItemConfig[] = [
     icon: "risk",
     description: "Multi-dimensional risk scoring, thresholds, and profiles",
     allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
+    category: "Governance",
+  },
+  {
+    id: "agents",
+    name: "Agents",
+    href: "/agents",
+    icon: "agents",
+    description: "Registered AI agents, risk tiers, and tool bindings",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
+    category: "Execution",
+  },
+  {
+    id: "tools",
+    name: "Tools",
+    href: "/tools",
+    icon: "tools",
+    description: "Governed tools, risk classifications, and versions",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
+    category: "Execution",
+  },
+  {
+    id: "runs",
+    name: "Agent Runs",
+    href: "/runs",
+    icon: "runs",
+    description: "Agent execution sessions and execution telemetry",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
+    category: "Execution",
+  },
+  {
+    id: "forensics",
+    name: "Forensics",
+    href: "/forensics",
+    icon: "forensics",
+    description: "Deep execution forensics, tool invocations & telemetry",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
+    category: "Execution",
+  },
+  {
+    id: "audit-logs",
+    name: "Audit Logs",
+    href: "/audit-logs",
+    icon: "audit",
+    description: "Unified cryptographic compliance and audit trail",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+    category: "Execution",
   },
   {
     id: "organization",
-    name: "Organization & Users",
+    name: "Organization",
     href: "/organization",
     icon: "organization",
-    description: "Tenant profile and user directory",
+    description: "Tenant profile and organization settings",
     allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+    category: "Administration",
+  },
+  {
+    id: "users",
+    name: "User Management",
+    href: "/users",
+    icon: "users",
+    description: "User directory, role provisioning, and account status",
+    allowedRoles: ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+    category: "Administration",
+  },
+  {
+    id: "settings",
+    name: "Settings",
+    href: "/settings",
+    icon: "settings",
+    description: "Platform security policies, cache, and telemetry settings",
+    allowedRoles: ["ADMIN"],
+    category: "Administration",
   },
 ] as const;
+
+/**
+ * Public routes accessible without authentication.
+ */
+export const PUBLIC_PATHS: ReadonlySet<string> = new Set([
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/403",
+]);
 
 /**
  * Route-to-allowed-roles mapping for page-level access control.
@@ -99,13 +165,19 @@ export const NAVIGATION_ITEMS: readonly NavItemConfig[] = [
 export const ROUTE_PERMISSIONS: Record<string, readonly UserRole[]> = {
   "/": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
   "/dashboard": ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+  "/analytics": ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
   "/approvals": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
   "/runs": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
+  "/forensics": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR"],
+  "/audit-logs": ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
   "/agents": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
   "/tools": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
   "/policies": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
   "/risk": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
   "/organization": ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+  "/users": ["ADMIN", "SECURITY_ANALYST", "AUDITOR"],
+  "/settings": ["ADMIN"],
+  "/profile": ["ADMIN", "SECURITY_ANALYST", "AUDITOR", "AGENT_OPERATOR", "VIEWER"],
 };
 
 /**
@@ -258,5 +330,21 @@ export function canReadUsers(role: UserRole | undefined): boolean {
 export function canRevealSensitiveData(role: UserRole | undefined): boolean {
   return role === "ADMIN" || role === "SECURITY_ANALYST";
 }
+
+/** Can create, modify, or deactivate user accounts (/api/v1/users) */
+export function canManageUsers(role: UserRole | undefined): boolean {
+  return role === "ADMIN";
+}
+
+/** Can view system audit logs (/api/v1/audit/logs) */
+export function canViewAuditLogs(role: UserRole | undefined): boolean {
+  return role === "ADMIN" || role === "SECURITY_ANALYST" || role === "AUDITOR";
+}
+
+/** Can modify system-wide configuration, cache, and operational settings */
+export function canManageSettings(role: UserRole | undefined): boolean {
+  return role === "ADMIN";
+}
+
 
 

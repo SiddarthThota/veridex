@@ -26,7 +26,7 @@ export function AgentModal({
     initialAgent?.environment ?? "DEVELOPMENT"
   );
   const [riskTier, setRiskTier] = useState<AgentRiskTier>(
-    initialAgent?.risk_tier ?? "TIER_1"
+    initialAgent?.risk_tier ?? "LOW"
   );
   const [modelProvider, setModelProvider] = useState(initialAgent?.model_provider ?? "openai");
   const [modelName, setModelName] = useState(initialAgent?.model_name ?? "gpt-4o");
@@ -162,10 +162,10 @@ export function AgentModal({
                 onChange={(e) => setRiskTier(e.target.value as AgentRiskTier)}
                 className="w-full px-3 py-2 rounded-xl bg-gray-950 border border-gray-800 text-xs text-white focus:outline-none focus:border-cyan-500 disabled:opacity-60"
               >
-                <option value="TIER_1">Tier 1 (Low)</option>
-                <option value="TIER_2">Tier 2 (Moderate)</option>
-                <option value="TIER_3">Tier 3 (High)</option>
-                <option value="TIER_4">Tier 4 (Critical)</option>
+                <option value="LOW">Tier 1 (Low)</option>
+                <option value="MEDIUM">Tier 2 (Moderate)</option>
+                <option value="HIGH">Tier 3 (High)</option>
+                <option value="CRITICAL">Tier 4 (Critical)</option>
               </select>
             </div>
           </div>

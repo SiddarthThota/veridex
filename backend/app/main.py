@@ -20,9 +20,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Production startup security safeguards (SEC-05)
     if settings.environment == "production":
         if settings.debug:
-            raise RuntimeError(
-                "CRITICAL SECURITY VIOLATION: debug mode must NOT be enabled in production environment"
-            )
+            raise RuntimeError("CRITICAL SECURITY VIOLATION: debug mode must NOT be enabled in production environment")
         known_insecure_keys = {
             "CHANGE-ME-IN-PRODUCTION-USE-A-REAL-SECRET-KEY",
             "dev-secret-key-change-in-production",
@@ -46,6 +44,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
     logger.info("Shutting down Veridex")
+    from app.common.redis import close_redis
+
+    await close_redis()
     shutdown_telemetry(timeout_seconds=5.0)
 
 

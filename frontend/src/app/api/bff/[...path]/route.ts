@@ -35,6 +35,7 @@ export const ALLOWED_API_DOMAINS = new Set([
   "tools",
   "users",
   "organizations",
+  "audit",
   "health",
   "ready",
 ]);
@@ -56,27 +57,7 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
     }
   }
 
-  // 2. Validate session cookie
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
-
-  if (!sessionCookie?.value) {
-    return NextResponse.json(
-      { error: "Unauthorized: No active session" },
-      { status: 401 }
-    );
-  }
-
-  const session = await decryptSession(sessionCookie.value);
-  if (!session || !session.access_token) {
-    cookieStore.delete(SESSION_COOKIE_NAME);
-    return NextResponse.json(
-      { error: "Unauthorized: Session expired or invalid" },
-      { status: 401 }
-    );
-  }
-
-  // 3. Resolve and validate target path
+  // 2. Resolve and validate target path
   const { path } = await context.params;
 
   if (!path || !Array.isArray(path) || path.length === 0) {
@@ -113,11 +94,43 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
     );
   }
 
-  // VIEWER Role Boundary Enforcement for Execution Forensics:
+  // Public unauthenticated endpoints
+  const isPublicDomain = topDomain === "health" || topDomain === "ready";
+
+  // 3. Validate session cookie (required for non-public domains)
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
+  const session = sessionCookie?.value ? await decryptSession(sessionCookie.value) : null;
+
+  if (!isPublicDomain) {
+    if (!sessionCookie?.value) {
+      return NextResponse.json(
+        { error: "Unauthorized: No active session" },
+        { status: 401 }
+      );
+    }
+
+    if (!session || !session.access_token) {
+      cookieStore.delete(SESSION_COOKIE_NAME);
+      return NextResponse.json(
+        { error: "Unauthorized: Session expired or invalid" },
+        { status: 401 }
+      );
+    }
+  }
+
+  // VIEWER Role Boundary Enforcement for Execution Forensics & Audits:
   // Backend v0.8.0 strictly excludes VIEWER from /api/v1/runs endpoints.
-  if (topDomain === "runs" && session.user?.role === "VIEWER") {
+  if (topDomain === "runs" && session?.user?.role === "VIEWER") {
     return NextResponse.json(
       { error: "Forbidden: VIEWER role cannot access execution runs or forensic telemetry" },
+      { status: 403 }
+    );
+  }
+
+  if (topDomain === "audit" && (session?.user?.role === "VIEWER" || session?.user?.role === "AGENT_OPERATOR")) {
+    return NextResponse.json(
+      { error: "Forbidden: Role not authorized to inspect security audit logs" },
       { status: 403 }
     );
   }
@@ -130,7 +143,10 @@ async function handleProxy(request: NextRequest, context: RouteContext) {
 
   // 4. Construct outbound headers (ignoring browser-supplied Authorization and Cookies)
   const outboundHeaders = new Headers();
-  outboundHeaders.set("Authorization", `Bearer ${session.access_token}`);
+  if (session?.access_token) {
+    outboundHeaders.set("Authorization", `Bearer ${session.access_token}`);
+  }
+  outboundHeaders.set("Accept", "application/json");
   outboundHeaders.set("Accept", "application/json");
 
   const contentType = request.headers.get("content-type");

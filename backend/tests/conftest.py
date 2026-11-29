@@ -5,6 +5,7 @@ import sys
 from collections.abc import AsyncGenerator
 
 import pytest
+import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,18 +19,7 @@ def setup_event_loop_policy() -> None:
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    """Force session scope event loop to avoid AsyncEngine disposal errors."""
-    if sys.platform == "win32":
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    policy = asyncio.get_event_loop_policy()
-    loop = policy.new_event_loop()
-    yield loop
-    loop.close()
-
-
-@pytest.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(loop_scope="session", autouse=True)
 async def cleanup_database() -> AsyncGenerator[None, None]:
     """Initialize database tables for testing and dispose engine afterwards."""
     import app.agents.models  # noqa: F401
@@ -49,7 +39,7 @@ async def cleanup_database() -> AsyncGenerator[None, None]:
     await engine.dispose()
 
 
-@pytest.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def client() -> AsyncGenerator[AsyncClient, None]:
     """Async test client for the FastAPI application."""
     transport = ASGITransport(app=app)
@@ -57,7 +47,7 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
         yield ac
 
 
-@pytest.fixture
+@pytest_asyncio.fixture(loop_scope="session")
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
     """Database session fixture."""
     from app.database.session import async_session_factory
