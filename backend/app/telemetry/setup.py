@@ -314,11 +314,11 @@ def init_telemetry(
         # C. HTTPX Client Instrumentation
         from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
-        if not getattr(HTTPXClientInstrumentor, "_is_instrumented", False):
-            HTTPXClientInstrumentor().instrument(
+        httpx_instrumentor = HTTPXClientInstrumentor()
+        if not httpx_instrumentor.is_instrumented_by_opentelemetry:
+            httpx_instrumentor.instrument(
                 tracer_provider=tracer_provider,
             )
-            HTTPXClientInstrumentor._is_instrumented = True
 
         _telemetry_initialized = True
         logger.info(

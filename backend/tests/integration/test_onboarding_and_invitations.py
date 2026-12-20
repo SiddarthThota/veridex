@@ -2,10 +2,8 @@
 Database-backed Invitations Lifecycle, Existing User Conflict Handling, and QA Seed Protection.
 """
 
-import os
 import uuid
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -44,6 +42,9 @@ async def redis() -> Redis:
     return await get_redis_client()
 
 
+TEST_ADMIN_PASSWORD = "AdminPass123!"
+
+
 async def _create_org_and_admin(
     db: AsyncSession, name: str = "GovernanceCorp"
 ) -> tuple[Organization, User]:
@@ -69,7 +70,7 @@ async def _create_org_and_admin(
     return org, admin
 
 
-async def _login_and_get_token(client: AsyncClient, email: str, password: str = "AdminPass123!") -> str:
+async def _login_and_get_token(client: AsyncClient, email: str, password: str = TEST_ADMIN_PASSWORD) -> str:
     """Helper to log in and retrieve access token."""
     resp = await client.post(
         "/api/v1/auth/login",

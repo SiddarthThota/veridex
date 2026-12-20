@@ -12,17 +12,13 @@ import pytest_asyncio
 from httpx import AsyncClient
 from redis.asyncio import Redis
 
-from app.auth.security import get_password_hash
-from app.common.config import get_settings
 from app.common.email import (
     ConsoleEmailProvider,
-    EmailMessage,
     MockEmailProvider,
     SMTPEmailProvider,
     email_service,
 )
 from app.common.redis import get_redis_client
-from app.users.models import Organization, OrganizationStatus, Role, User, UserStatus
 
 
 class ControlledSMTPServer:

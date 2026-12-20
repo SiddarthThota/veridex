@@ -135,6 +135,7 @@ class SMTPEmailProvider(BaseEmailProvider):
 
         try:
             # Determine SSL socket vs plain/STARTTLS socket
+            server: smtplib.SMTP
             if self.use_ssl:
                 server = smtplib.SMTP_SSL(self.host, self.port, timeout=self.timeout)
             else:
@@ -176,7 +177,10 @@ class SMTPEmailProvider(BaseEmailProvider):
             return EmailDeliveryResult(success=False, error=safe_err, error_code="SMTP_CONNECT_FAILED")
 
         except smtplib.SMTPServerDisconnected:
-            safe_err = f"SMTP server at {self.host}:{self.port} disconnected unexpectedly (verify port and SSL/TLS mode)"
+            safe_err = (
+                f"SMTP server at {self.host}:{self.port} disconnected unexpectedly "
+                "(verify port and SSL/TLS mode)"
+            )
             logger.error(
                 "smtp_delivery_failed",
                 recipient=message.to,
@@ -205,7 +209,7 @@ class SMTPEmailProvider(BaseEmailProvider):
             )
             return EmailDeliveryResult(success=False, error=safe_err, error_code="SMTP_RECIPIENT_REFUSED")
 
-        except (TimeoutError, socket.timeout):
+        except TimeoutError:
             safe_err = f"SMTP connection timed out after {self.timeout}s to {self.host}:{self.port}"
             logger.error(
                 "smtp_delivery_failed",
