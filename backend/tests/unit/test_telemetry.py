@@ -601,3 +601,33 @@ def test_automatic_fastapi_and_sqlalchemy_privacy() -> None:
             assert secret_sql_param not in val_str, f"SQL parameter leaked into span attribute '{attr_key}'!"
 
     provider.shutdown()
+
+
+def test_httpx_instrumentation_idempotency(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test that HTTPXClientInstrumentor is instrumented idempotently via public OTel API."""
+    from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+
+    instrumentor = HTTPXClientInstrumentor()
+    if instrumentor.is_instrumented_by_opentelemetry:
+        instrumentor.uninstrument()
+
+    call_count = 0
+    original_instrument = instrumentor.instrument
+
+    def tracked_instrument(*args: Any, **kwargs: Any) -> Any:
+        nonlocal call_count
+        call_count += 1
+        return original_instrument(*args, **kwargs)
+
+    monkeypatch.setattr(instrumentor, "instrument", tracked_instrument)
+
+    init_telemetry(force_reinit=True)
+    assert instrumentor.is_instrumented_by_opentelemetry is True
+    assert call_count == 1
+
+    # Re-initializing telemetry must not invoke instrument() a second time
+    init_telemetry(force_reinit=True)
+    assert instrumentor.is_instrumented_by_opentelemetry is True
+    assert call_count == 1
+
+    shutdown_telemetry()
