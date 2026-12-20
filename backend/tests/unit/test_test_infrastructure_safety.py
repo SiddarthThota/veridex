@@ -1,16 +1,12 @@
 """Unit tests validating test infrastructure isolation, database safety guards, and mock email safety."""
 
-import asyncio
-import os
 import pytest
-from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.config import get_settings
 from app.common.email import EmailMessage, MockEmailProvider, SMTPEmailProvider, email_service
 from tests.conftest import validate_test_database_safety
-
 
 # ==============================================================================
 # 1. DATABASE SAFETY GUARD VALIDATION

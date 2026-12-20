@@ -5,13 +5,11 @@ import os
 import sys
 from collections.abc import AsyncGenerator, Generator
 from typing import Any
-from urllib.parse import urlparse
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-
 
 # ==============================================================================
 # FAIL-CLOSED DATABASE & ENVIRONMENT SAFETY GUARDS
@@ -86,15 +84,14 @@ os.environ["VERIDEX_ENVIRONMENT"] = "development"
 validate_test_database_safety(os.environ["VERIDEX_DATABASE_URL"], os.environ["VERIDEX_ENVIRONMENT"])
 
 # Clear cached settings so get_settings() loads test environment variables
-from app.common.config import get_settings
+from app.common.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 test_settings = get_settings()
 validate_test_database_safety(test_settings.database_url, test_settings.environment)
 
 # Now safe to import app
-from app.main import app
-
+from app.main import app  # noqa: E402
 
 # ==============================================================================
 # PYTEST CONFIGURATION HOOKS

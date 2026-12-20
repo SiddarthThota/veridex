@@ -245,7 +245,10 @@ async def invite_user(
 async def list_invitations(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(RequireRole([Role.ADMIN]))],
-    status_filter: InvitationStatus | None = Query(None, alias="status", description="Filter by invitation status"),
+    status_filter: Annotated[
+        InvitationStatus | None,
+        Query(alias="status", description="Filter by invitation status"),
+    ] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> InvitationListResponse:

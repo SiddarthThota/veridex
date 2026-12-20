@@ -90,5 +90,11 @@ class Invitation(Base, UUIDMixin, TimestampMixin):
 
     __table_args__ = (
         Index("ix_invitations_org_status", "organization_id", "status"),
-        Index("ix_invitations_org_email_pending", "organization_id", "email", unique=True, postgresql_where=(status == InvitationStatus.PENDING)),
+        Index(
+            "ix_invitations_org_email_pending",
+            "organization_id",
+            "email",
+            unique=True,
+            postgresql_where=(status == InvitationStatus.PENDING),
+        ),
     )

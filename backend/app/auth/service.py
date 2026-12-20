@@ -1,6 +1,5 @@
 """Authentication, user onboarding, and session lifecycle service."""
 
-import json
 import re
 import secrets
 import uuid
@@ -751,7 +750,10 @@ class AuthService:
             if existing_invite.expires_at > now:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail="An active invitation for this email already exists in your organization. You can resend or revoke it.",
+                    detail=(
+                        "An active invitation for this email already exists in your organization. "
+                        "You can resend or revoke it."
+                    ),
                 )
             else:
                 existing_invite.status = InvitationStatus.EXPIRED
