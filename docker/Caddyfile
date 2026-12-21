@@ -1,0 +1,21 @@
+# VERIDEX Production Reverse Proxy (Caddy)
+#
+# Routes:
+#   /api/v1/*  -> FastAPI backend (port 8000, internal only)
+#   /*         -> Next.js frontend (port 3000, internal only)
+#                 Preserves Next.js /api/auth/* and /api/bff/* route handlers.
+#
+# Set DOMAIN in .env (e.g. app.example.com) for automatic Let's Encrypt HTTPS.
+# For local HTTP testing, set DOMAIN=http://localhost.
+
+{$DOMAIN:localhost} {
+	# FastAPI v1 API (preserves /api/v1/* path prefix)
+	handle /api/v1/* {
+		reverse_proxy backend:8000
+	}
+
+	# Next.js frontend (including /api/auth/* and /api/bff/*)
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

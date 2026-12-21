@@ -1,0 +1,157 @@
+# ==============================================================================
+# Veridex — Docker Compose (Production / Minimal Single-Host Deployment)
+# ==============================================================================
+# Services: caddy, frontend, backend, postgres, redis
+# Note: Jaeger and OpenTelemetry Collector are intentionally omitted for
+#       minimal single-host deployments.
+#
+# Security:
+#   - Only Caddy publishes host ports (80 and 443).
+#   - postgres, redis, backend (8000), and frontend (3000) stay internal only.
+#   - Required secrets must be provided via .env or environment variables.
+#
+# Usage:
+#   cp .env.example .env   # Fill in production secrets and DOMAIN
+#   docker compose -f docker-compose.prod.yml config
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml exec backend alembic upgrade head
+# ==============================================================================
+
+services:
+  # ──────────────────────────────────────────
+  # PostgreSQL Database (internal only)
+  # ──────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-veridex}"
+      POSTGRES_USER: "${POSTGRES_USER:-veridex}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - veridex_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-veridex} -d ${POSTGRES_DB:-veridex}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────
+  # Redis (internal only)
+  # ──────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    networks:
+      - veridex_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────
+  # Backend API (FastAPI, internal only)
+  # ──────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend.Dockerfile
+    environment:
+      VERIDEX_ENVIRONMENT: "${VERIDEX_ENVIRONMENT:-production}"
+      VERIDEX_DEBUG: "${VERIDEX_DEBUG:-false}"
+      VERIDEX_LOG_LEVEL: "${VERIDEX_LOG_LEVEL:-INFO}"
+      VERIDEX_SECRET_KEY: "${VERIDEX_SECRET_KEY:?VERIDEX_SECRET_KEY must be set (>= 32 chars)}"
+      VERIDEX_DATABASE_URL: "${VERIDEX_DATABASE_URL:?VERIDEX_DATABASE_URL must be set}"
+      VERIDEX_REDIS_URL: "${VERIDEX_REDIS_URL:-redis://redis:6379/0}"
+      VERIDEX_CORS_ORIGINS: "${VERIDEX_CORS_ORIGINS:?VERIDEX_CORS_ORIGINS must be set}"
+      VERIDEX_FRONTEND_BASE_URL: "${VERIDEX_FRONTEND_BASE_URL:?VERIDEX_FRONTEND_BASE_URL must be set}"
+      VERIDEX_EMAIL_PROVIDER: "${VERIDEX_EMAIL_PROVIDER:-console}"
+      VERIDEX_EMAIL_FROM: "${VERIDEX_EMAIL_FROM:-noreply@veridex.internal}"
+      VERIDEX_OTEL_ENABLED: "${VERIDEX_OTEL_ENABLED:-false}"
+    networks:
+      - veridex_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────
+  # Frontend (Next.js, internal only)
+  # ──────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend.Dockerfile
+    environment:
+      NODE_ENV: "production"
+      SESSION_SECRET: "${SESSION_SECRET:?SESSION_SECRET must be set (>= 32 chars)}"
+      FASTAPI_BACKEND_URL: "${FASTAPI_BACKEND_URL:-http://backend:8000}"
+      NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL must be set}"
+    networks:
+      - veridex_internal
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────
+  # Caddy Reverse Proxy (public 80 / 443 only)
+  # ──────────────────────────────────────────
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: "${DOMAIN:?DOMAIN must be set}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - veridex_internal
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  veridex_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local
