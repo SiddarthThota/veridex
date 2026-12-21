@@ -12,6 +12,8 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 from app.auth.deps import get_current_user, oauth2_scheme
 from app.auth.security import verify_password
 from app.auth.service import auth_service
@@ -242,7 +244,26 @@ async def login(
     redis = await _get_safe_redis()
 
     # 1. Check rate limit / brute-force lockout
-    await auth_service.check_login_rate_limit(redis, form_data.username)
+    try:
+        await auth_service.check_login_rate_limit(redis, form_data.username)
+    except HTTPException:
+        locked_user = (
+            await db.execute(select(User).where(User.email == form_data.username.strip().lower()))
+        ).scalar_one_or_none()
+        if locked_user is not None:
+            await audit_service.append_event(
+                db,
+                organization_id=locked_user.organization_id,
+                event_type="AUTH_ACCOUNT_LOCKED",
+                actor_type=ActorType.USER,
+                actor_user_id=locked_user.id,
+                actor_display=locked_user.email,
+                resource_type="USER",
+                resource_id=str(locked_user.id),
+                payload={"reason": "too_many_failed_attempts"},
+            )
+            await db.commit()
+        raise
 
     # 2. Look up user by email
     stmt = select(User).where(User.email == form_data.username.strip().lower())
@@ -251,6 +272,19 @@ async def login(
 
     if not user or not verify_password(form_data.password, user.password_hash):
         await auth_service.record_failed_login(redis, form_data.username)
+        if user is not None:
+            await audit_service.append_event(
+                db,
+                organization_id=user.organization_id,
+                event_type="AUTH_LOGIN_FAILED",
+                actor_type=ActorType.USER,
+                actor_user_id=user.id,
+                actor_display=user.email,
+                resource_type="USER",
+                resource_id=str(user.id),
+                payload={"reason": "invalid_credentials"},
+            )
+            await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -260,6 +294,18 @@ async def login(
     # 3. Check email verification status
     if not user.is_verified:
         await auth_service.record_failed_login(redis, form_data.username)
+        await audit_service.append_event(
+            db,
+            organization_id=user.organization_id,
+            event_type="AUTH_LOGIN_FAILED",
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            actor_display=user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={"reason": "unverified_email"},
+        )
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account email is not verified. Please verify your email before logging in.",
@@ -268,6 +314,18 @@ async def login(
 
     # 4. Check account status
     if user.status != UserStatus.ACTIVE:
+        await audit_service.append_event(
+            db,
+            organization_id=user.organization_id,
+            event_type="AUTH_LOGIN_FAILED",
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            actor_display=user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={"reason": "inactive_account"},
+        )
+        await db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Inactive user account. Please contact an administrator.",
@@ -277,8 +335,19 @@ async def login(
     # 5. Clear failed logins upon success
     await auth_service.clear_failed_logins(redis, form_data.username)
 
-    # 6. Update last_login_at timestamp
+    # 6. Update last_login_at timestamp and record audit event
     user.last_login_at = datetime.now(UTC)
+    await audit_service.append_event(
+        db,
+        organization_id=user.organization_id,
+        event_type="AUTH_LOGIN_SUCCESS",
+        actor_type=ActorType.USER,
+        actor_user_id=user.id,
+        actor_display=user.email,
+        resource_type="USER",
+        resource_id=str(user.id),
+        payload={"role": user.role.value},
+    )
     await db.commit()
 
     # 7. Issue access and refresh tokens
@@ -312,11 +381,23 @@ async def refresh_tokens(
 async def logout(
     current_user: Annotated[User, Depends(get_current_user)],
     token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> MessageResponse:
     """Log out user and blacklist active access token in Redis."""
     redis = await _get_safe_redis()
 
     await auth_service.revoke_token(redis, token)
+    await audit_service.append_event(
+        db,
+        organization_id=current_user.organization_id,
+        event_type="AUTH_LOGOUT",
+        actor_type=ActorType.USER,
+        actor_user_id=current_user.id,
+        actor_display=current_user.email,
+        resource_type="USER",
+        resource_id=str(current_user.id),
+        payload={"scope": "current_session"},
+    )
     return MessageResponse(message="Successfully logged out and session revoked")
 
 

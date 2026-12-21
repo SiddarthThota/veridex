@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.agents.models import Agent, AgentVersion  # noqa: F401
+from app.audit.models import AuditChainHead, AuditEvent  # noqa: F401
 from app.common.config import get_settings
 from app.database.base import Base
 from app.governance.models import (  # noqa: F401

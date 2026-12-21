@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.config import get_settings
 from app.database.session import get_db
-from app.users.models import Role, User, UserStatus
+from app.users.models import Organization, OrganizationStatus, Role, User, UserStatus
 
 settings = get_settings()
 
@@ -74,6 +74,15 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Inactive user",
+        )
+
+    org_status = (
+        await db.execute(select(Organization.status).where(Organization.id == user.organization_id))
+    ).scalar_one_or_none()
+    if org_status != OrganizationStatus.ACTIVE:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Inactive organization",
         )
 
     return user
