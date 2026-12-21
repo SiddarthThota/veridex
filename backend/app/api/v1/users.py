@@ -12,6 +12,8 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 from app.auth.deps import RequireRole
 from app.auth.security import get_password_hash
 from app.auth.service import auth_service
@@ -210,6 +212,17 @@ async def create_user(
     )
     db.add(user)
     await db.flush()
+    await audit_service.append_event(
+        db,
+        organization_id=current_user.organization_id,
+        event_type="USER_CREATED",
+        actor_type=ActorType.USER,
+        actor_user_id=current_user.id,
+        actor_display=current_user.email,
+        resource_type="USER",
+        resource_id=str(user.id),
+        payload={"created_email": user.email, "role": user.role.value},
+    )
     await db.refresh(user)
     return await _serialize_user_response(db, user)
 
@@ -400,6 +413,9 @@ async def update_user(
                 detail="Cannot deactivate or demote the sole active administrator of the organization",
             )
 
+    prev_role = user.role
+    prev_status = user.status
+
     if payload.display_name is not None:
         user.display_name = payload.display_name.strip()
     if payload.role is not None:
@@ -408,6 +424,39 @@ async def update_user(
         user.status = payload.status
     if payload.is_verified is not None:
         user.is_verified = payload.is_verified
+
+    if payload.role is not None and payload.role != prev_role:
+        await audit_service.append_event(
+            db,
+            organization_id=current_user.organization_id,
+            event_type="USER_ROLE_CHANGED",
+            actor_type=ActorType.USER,
+            actor_user_id=current_user.id,
+            actor_display=current_user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={
+                "target_email": user.email,
+                "previous_role": prev_role.value,
+                "new_role": payload.role.value,
+            },
+        )
+    if payload.status is not None and payload.status != prev_status:
+        await audit_service.append_event(
+            db,
+            organization_id=current_user.organization_id,
+            event_type="USER_STATUS_CHANGED",
+            actor_type=ActorType.USER,
+            actor_user_id=current_user.id,
+            actor_display=current_user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={
+                "target_email": user.email,
+                "previous_status": prev_status.value,
+                "new_status": payload.status.value,
+            },
+        )
 
     await db.flush()
     await db.refresh(user)

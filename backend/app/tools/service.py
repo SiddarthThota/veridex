@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 from app.tools.models import (
     AgentToolPermission,
     Tool,
@@ -82,6 +84,16 @@ async def create_tool(
         status=ToolVersionStatus.DRAFT,
     )
     db.add(version)
+    await audit_service.append_event(
+        db,
+        organization_id=organization_id,
+        event_type="TOOL_REGISTERED",
+        actor_type=ActorType.USER,
+        actor_user_id=owner_user_id,
+        resource_type="TOOL",
+        resource_id=str(tool.id),
+        payload={"name": tool.name, "slug": tool.slug, "risk_level": tool.risk_level.value},
+    )
     await db.commit()
     await db.refresh(tool)
     return tool
@@ -102,8 +114,18 @@ async def update_tool(db: AsyncSession, tool: Tool, tool_in: ToolUpdate) -> Tool
 
 
 async def change_tool_status(db: AsyncSession, tool: Tool, status: ToolStatus) -> Tool:
+    prev_status = tool.status
     tool.status = status
     db.add(tool)
+    await audit_service.append_event(
+        db,
+        organization_id=tool.organization_id,
+        event_type="TOOL_STATUS_CHANGED",
+        actor_type=ActorType.USER,
+        resource_type="TOOL",
+        resource_id=str(tool.id),
+        payload={"name": tool.name, "previous_status": prev_status.value, "new_status": status.value},
+    )
     await db.commit()
     await db.refresh(tool)
     return tool
@@ -160,19 +182,27 @@ async def retire_tool_version(db: AsyncSession, version: ToolVersion) -> ToolVer
 
 
 async def grant_tool_access(
-    db: AsyncSession, agent_id: uuid.UUID, tool_id: uuid.UUID, user_id: uuid.UUID
+    db: AsyncSession,
+    agent_id: uuid.UUID,
+    tool_id: uuid.UUID,
+    user_id: uuid.UUID,
+    *,
+    organization_id: uuid.UUID | None = None,
+    actor_user_id: uuid.UUID | None = None,
 ) -> AgentToolPermission:
     stmt = select(AgentToolPermission).where(
         AgentToolPermission.agent_id == agent_id, AgentToolPermission.tool_id == tool_id
     )
     result = await db.execute(stmt)
     perm = result.scalar_one_or_none()
+    changed = False
 
     if perm:
         if not perm.allowed:
             perm.allowed = True
             perm.created_by = user_id
             db.add(perm)
+            changed = True
     else:
         perm = AgentToolPermission(
             agent_id=agent_id,
@@ -181,13 +211,33 @@ async def grant_tool_access(
             created_by=user_id,
         )
         db.add(perm)
+        changed = True
+
+    if changed and organization_id is not None:
+        await audit_service.append_event(
+            db,
+            organization_id=organization_id,
+            event_type="TOOL_ACCESS_GRANTED",
+            actor_type=ActorType.USER,
+            actor_user_id=actor_user_id or user_id,
+            resource_type="AGENT_TOOL_PERMISSION",
+            resource_id=f"{agent_id}:{tool_id}",
+            payload={"agent_id": str(agent_id), "tool_id": str(tool_id)},
+        )
 
     await db.commit()
     await db.refresh(perm)
     return perm
 
 
-async def revoke_tool_access(db: AsyncSession, agent_id: uuid.UUID, tool_id: uuid.UUID) -> None:
+async def revoke_tool_access(
+    db: AsyncSession,
+    agent_id: uuid.UUID,
+    tool_id: uuid.UUID,
+    *,
+    organization_id: uuid.UUID | None = None,
+    actor_user_id: uuid.UUID | None = None,
+) -> None:
     stmt = select(AgentToolPermission).where(
         AgentToolPermission.agent_id == agent_id, AgentToolPermission.tool_id == tool_id
     )
@@ -196,6 +246,17 @@ async def revoke_tool_access(db: AsyncSession, agent_id: uuid.UUID, tool_id: uui
 
     if perm:
         await db.delete(perm)
+        if organization_id is not None:
+            await audit_service.append_event(
+                db,
+                organization_id=organization_id,
+                event_type="TOOL_ACCESS_REVOKED",
+                actor_type=ActorType.USER,
+                actor_user_id=actor_user_id,
+                resource_type="AGENT_TOOL_PERMISSION",
+                resource_id=f"{agent_id}:{tool_id}",
+                payload={"agent_id": str(agent_id), "tool_id": str(tool_id)},
+            )
         await db.commit()
 
 

@@ -22,6 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.agents.models import Agent, AgentStatus
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 from app.governance.executor import ExecutionResult, ToolExecutor, default_executor
 from app.governance.models import (
     AgentRun,
@@ -811,6 +813,26 @@ class GovernanceService:
                         evaluation_duration_ms=eval_duration_ms,
                     )
                     db.add(failed_request)
+                    await db.flush()
+                    await audit_service.append_event(
+                        db,
+                        organization_id=organization_id,
+                        event_type="GOVERNANCE_TOOL_EVALUATED",
+                        actor_type=ActorType.AGENT,
+                        actor_display=str(request.agent_id),
+                        resource_type="TOOL",
+                        resource_id=str(request.tool_id),
+                        payload={
+                            "tool_request_id": str(failed_request.id),
+                            "run_id": str(run.id),
+                            "agent_id": str(request.agent_id),
+                            "tool_id": str(request.tool_id),
+                            "decision": GovernanceDecision.DENY.value,
+                            "violation_codes": [GovernanceViolationCode.RISK_EVALUATION_FAILED.value],
+                            "arguments_hash": arguments_hash,
+                            "environment": run.environment,
+                        },
+                    )
                     await db.commit()
                     return ToolInvocationResponse(
                         run_id=run.id,
@@ -829,6 +851,25 @@ class GovernanceService:
 
             # Decision: DENY
             if decision == GovernanceDecision.DENY:
+                await audit_service.append_event(
+                    db,
+                    organization_id=organization_id,
+                    event_type="GOVERNANCE_TOOL_EVALUATED",
+                    actor_type=ActorType.AGENT,
+                    actor_display=str(request.agent_id),
+                    resource_type="TOOL",
+                    resource_id=str(request.tool_id),
+                    payload={
+                        "tool_request_id": str(tool_request.id),
+                        "run_id": str(run.id),
+                        "agent_id": str(request.agent_id),
+                        "tool_id": str(request.tool_id),
+                        "decision": decision.value,
+                        "violation_codes": v_codes_str,
+                        "arguments_hash": arguments_hash,
+                        "environment": run.environment,
+                    },
+                )
                 await db.commit()
                 return ToolInvocationResponse(
                     run_id=run.id,
@@ -854,6 +895,40 @@ class GovernanceService:
                     integrity_hash=arguments_hash,
                 )
                 db.add(approval_request)
+                await db.flush()
+                await audit_service.append_event(
+                    db,
+                    organization_id=organization_id,
+                    event_type="GOVERNANCE_TOOL_EVALUATED",
+                    actor_type=ActorType.AGENT,
+                    actor_display=str(request.agent_id),
+                    resource_type="TOOL",
+                    resource_id=str(request.tool_id),
+                    payload={
+                        "tool_request_id": str(tool_request.id),
+                        "run_id": str(run.id),
+                        "agent_id": str(request.agent_id),
+                        "tool_id": str(request.tool_id),
+                        "decision": decision.value,
+                        "violation_codes": v_codes_str,
+                        "arguments_hash": arguments_hash,
+                        "environment": run.environment,
+                    },
+                )
+                await audit_service.append_event(
+                    db,
+                    organization_id=organization_id,
+                    event_type="APPROVAL_REQUESTED",
+                    actor_type=ActorType.SYSTEM,
+                    resource_type="APPROVAL_REQUEST",
+                    resource_id=str(approval_request.id),
+                    payload={
+                        "tool_request_id": str(tool_request.id),
+                        "agent_id": str(request.agent_id),
+                        "tool_id": str(request.tool_id),
+                        "arguments_hash": arguments_hash,
+                    },
+                )
                 await db.commit()
                 await db.refresh(approval_request)
 
@@ -889,6 +964,26 @@ class GovernanceService:
                 executed_at=datetime.now(UTC),
             )
             db.add(tool_execution)
+            await audit_service.append_event(
+                db,
+                organization_id=organization_id,
+                event_type="GOVERNANCE_TOOL_EVALUATED",
+                actor_type=ActorType.AGENT,
+                actor_display=str(request.agent_id),
+                resource_type="TOOL",
+                resource_id=str(request.tool_id),
+                payload={
+                    "tool_request_id": str(tool_request.id),
+                    "run_id": str(run.id),
+                    "agent_id": str(request.agent_id),
+                    "tool_id": str(request.tool_id),
+                    "decision": decision.value,
+                    "violation_codes": [],
+                    "arguments_hash": arguments_hash,
+                    "execution_status": exec_result.status.value,
+                    "environment": run.environment,
+                },
+            )
             await db.commit()
 
             return ToolInvocationResponse(
@@ -1018,6 +1113,20 @@ class GovernanceService:
 
         # If rejected, persist decision and return without execution
         if decision == ApprovalStatus.REJECTED:
+            await audit_service.append_event(
+                db,
+                organization_id=organization_id,
+                event_type="APPROVAL_DECIDED",
+                actor_type=ActorType.USER,
+                actor_user_id=approver_user_id,
+                resource_type="APPROVAL_REQUEST",
+                resource_id=str(approval.id),
+                payload={
+                    "decision": decision.value,
+                    "tool_request_id": str(tool_request.id),
+                    "reason": reason,
+                },
+            )
             await db.commit()
             updated_approval = await self.get_approval(db, organization_id, approval_id)
             assert updated_approval is not None
@@ -1048,6 +1157,21 @@ class GovernanceService:
         db.add(tool_execution)
         tool_request.execution = tool_execution
         approval.tool_request = tool_request
+        await audit_service.append_event(
+            db,
+            organization_id=organization_id,
+            event_type="APPROVAL_DECIDED",
+            actor_type=ActorType.USER,
+            actor_user_id=approver_user_id,
+            resource_type="APPROVAL_REQUEST",
+            resource_id=str(approval.id),
+            payload={
+                "decision": decision.value,
+                "tool_request_id": str(tool_request.id),
+                "execution_status": exec_result.status.value,
+                "reason": reason,
+            },
+        )
         await db.commit()
         db.expire_all()
         updated_approval = await self.get_approval(db, organization_id, approval_id)

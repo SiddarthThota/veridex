@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.models import Agent, AgentStatus, AgentVersion, AgentVersionStatus
 from app.agents.schemas import AgentCreate, AgentUpdate, AgentVersionCreate
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 
 
 async def get_agent(db: AsyncSession, agent_id: uuid.UUID) -> Agent | None:
@@ -73,6 +75,16 @@ async def create_agent(
         status=AgentVersionStatus.DRAFT,
     )
     db.add(version)
+    await audit_service.append_event(
+        db,
+        organization_id=organization_id,
+        event_type="AGENT_REGISTERED",
+        actor_type=ActorType.USER,
+        actor_user_id=owner_user_id,
+        resource_type="AGENT",
+        resource_id=str(agent.id),
+        payload={"name": agent.name, "slug": agent.slug, "environment": agent.environment.value},
+    )
     await db.commit()
     await db.refresh(agent)
     return agent
@@ -93,8 +105,18 @@ async def update_agent(db: AsyncSession, agent: Agent, agent_in: AgentUpdate) ->
 
 
 async def change_agent_status(db: AsyncSession, agent: Agent, status: AgentStatus) -> Agent:
+    prev_status = agent.status
     agent.status = status
     db.add(agent)
+    await audit_service.append_event(
+        db,
+        organization_id=agent.organization_id,
+        event_type="AGENT_STATUS_CHANGED",
+        actor_type=ActorType.USER,
+        resource_type="AGENT",
+        resource_id=str(agent.id),
+        payload={"name": agent.name, "previous_status": prev_status.value, "new_status": status.value},
+    )
     await db.commit()
     await db.refresh(agent)
     return agent

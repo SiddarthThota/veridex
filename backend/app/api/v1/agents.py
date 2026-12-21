@@ -306,7 +306,14 @@ async def grant_agent_tool_access(
     if not tool or tool.organization_id != current_user.organization_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tool not found")
 
-    perm = await tools_service.grant_tool_access(db, agent_id=agent_id, tool_id=tool_id, user_id=current_user.id)
+    perm = await tools_service.grant_tool_access(
+        db,
+        agent_id=agent_id,
+        tool_id=tool_id,
+        user_id=current_user.id,
+        organization_id=current_user.organization_id,
+        actor_user_id=current_user.id,
+    )
     return {"agent_id": perm.agent_id, "tool_id": perm.tool_id, "allowed": perm.allowed}
 
 
@@ -332,5 +339,11 @@ async def revoke_agent_tool_access(
     if not tool or tool.organization_id != current_user.organization_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tool not found")
 
-    await tools_service.revoke_tool_access(db, agent_id=agent_id, tool_id=tool_id)
+    await tools_service.revoke_tool_access(
+        db,
+        agent_id=agent_id,
+        tool_id=tool_id,
+        organization_id=current_user.organization_id,
+        actor_user_id=current_user.id,
+    )
     return None

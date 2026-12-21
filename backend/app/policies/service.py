@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.agents.models import Agent
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 from app.policies.evaluator import (
     build_evaluation_context,
     evaluate_condition_tree,
@@ -110,6 +112,16 @@ class PolicyService:
             )
             db.add(rule)
 
+        await audit_service.append_event(
+            db,
+            organization_id=organization_id,
+            event_type="POLICY_CREATED",
+            actor_type=ActorType.USER,
+            actor_user_id=user_id,
+            resource_type="POLICY",
+            resource_id=str(policy.id),
+            payload={"name": policy.name, "slug": policy.slug, "policy_type": policy.policy_type.value},
+        )
         await db.commit()
         return await self.get_policy(db, organization_id, policy.id)  # type: ignore[return-value]
 
@@ -211,6 +223,15 @@ class PolicyService:
         if payload.default_action is not None:
             policy.default_action = payload.default_action
 
+        await audit_service.append_event(
+            db,
+            organization_id=organization_id,
+            event_type="POLICY_UPDATED",
+            actor_type=ActorType.USER,
+            resource_type="POLICY",
+            resource_id=str(policy.id),
+            payload={"name": policy.name, "priority": policy.priority, "default_action": policy.default_action.value},
+        )
         await db.commit()
         return await self.get_policy(db, organization_id, policy_id)
 
@@ -232,7 +253,24 @@ class PolicyService:
         if new_status == PolicyStatus.ACTIVE and not policy.current_version_id:
             raise ValueError("Cannot activate a policy without a published version")
 
+        prev_status = policy.status
         policy.status = new_status
+        event_type = (
+            "POLICY_ACTIVATED"
+            if new_status == PolicyStatus.ACTIVE
+            else "POLICY_DEACTIVATED"
+            if prev_status == PolicyStatus.ACTIVE
+            else "POLICY_STATUS_CHANGED"
+        )
+        await audit_service.append_event(
+            db,
+            organization_id=organization_id,
+            event_type=event_type,
+            actor_type=ActorType.USER,
+            resource_type="POLICY",
+            resource_id=str(policy.id),
+            payload={"previous_status": prev_status.value, "new_status": new_status.value},
+        )
         await db.commit()
         return await self.get_policy(db, organization_id, policy_id)
 
@@ -374,6 +412,16 @@ class PolicyService:
         if policy.status == PolicyStatus.DRAFT:
             policy.status = PolicyStatus.ACTIVE
 
+        await audit_service.append_event(
+            db,
+            organization_id=organization_id,
+            event_type="POLICY_VERSION_PUBLISHED",
+            actor_type=ActorType.USER,
+            actor_user_id=user_id,
+            resource_type="POLICY",
+            resource_id=str(policy.id),
+            payload={"version_id": str(version.id), "version_number": version.version_number},
+        )
         await db.commit()
         return await self.get_policy_version(db, organization_id, policy_id, version_id)  # type: ignore[return-value]
 

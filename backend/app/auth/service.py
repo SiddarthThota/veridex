@@ -11,6 +11,8 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit.models import ActorType
+from app.audit.service import audit_service
 from app.auth.security import (
     create_access_token,
     create_refresh_token,
@@ -136,6 +138,7 @@ class AuthService:
         org: Organization | None = None
         assigned_role: Role
 
+        invitation: Invitation | None = None
         if invitation_token and invitation_token.strip():
             raw_token = invitation_token.strip()
             token_hash = hash_invitation_token(raw_token)
@@ -155,6 +158,15 @@ class AuthService:
                 )
             if invitation.expires_at <= datetime.now(UTC):
                 invitation.status = InvitationStatus.EXPIRED
+                await audit_service.append_event(
+                    db,
+                    organization_id=invitation.organization_id,
+                    event_type="INVITATION_EXPIRED",
+                    actor_type=ActorType.SYSTEM,
+                    resource_type="INVITATION",
+                    resource_id=str(invitation.id),
+                    payload={"email": invitation.email, "role": invitation.role.value},
+                )
                 await db.commit()
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -210,6 +222,34 @@ class AuthService:
             is_verified=False,
         )
         db.add(new_user)
+        await db.flush()
+        await audit_service.append_event(
+            db,
+            organization_id=org.id,
+            event_type="USER_REGISTERED",
+            actor_type=ActorType.USER,
+            actor_user_id=new_user.id,
+            actor_display=new_user.email,
+            resource_type="USER",
+            resource_id=str(new_user.id),
+            payload={
+                "email": new_user.email,
+                "role": assigned_role.value,
+                "onboarding_mode": "invitation" if invitation is not None else "personal_workspace",
+            },
+        )
+        if invitation is not None:
+            await audit_service.append_event(
+                db,
+                organization_id=org.id,
+                event_type="INVITATION_ACCEPTED",
+                actor_type=ActorType.USER,
+                actor_user_id=new_user.id,
+                actor_display=new_user.email,
+                resource_type="INVITATION",
+                resource_id=str(invitation.id),
+                payload={"email": invitation.email, "role": invitation.role.value},
+            )
         await db.commit()
         await db.refresh(new_user)
 
@@ -279,6 +319,17 @@ class AuthService:
             )
 
         user.is_verified = True
+        await audit_service.append_event(
+            db,
+            organization_id=user.organization_id,
+            event_type="AUTH_EMAIL_VERIFIED",
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            actor_display=user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={"email": user.email},
+        )
         await db.commit()
         await db.refresh(user)
 
@@ -577,12 +628,28 @@ class AuthService:
         user = (await db.execute(stmt)).scalar_one_or_none()
 
         if user and user.status == UserStatus.ACTIVE and redis:
+            token_dispatched = False
             try:
                 reset_token = secrets.token_urlsafe(32)
                 await redis.setex(f"auth:pwd_reset:{reset_token}", 900, str(user.id))
                 await email_service.send_password_reset_email(user.email, reset_token)
+                token_dispatched = True
             except Exception as exc:
-                logger.debug("Password reset token creation error: %s", exc)
+                logger.warning("password_reset_dispatch_error", user_id=str(user.id), error=type(exc).__name__)
+
+            if token_dispatched:
+                await audit_service.append_event(
+                    db,
+                    organization_id=user.organization_id,
+                    event_type="AUTH_PASSWORD_RESET_REQUESTED",
+                    actor_type=ActorType.USER,
+                    actor_user_id=user.id,
+                    actor_display=user.email,
+                    resource_type="USER",
+                    resource_id=str(user.id),
+                    payload={"email": user.email},
+                )
+                await db.commit()
 
         return {
             "message": (
@@ -632,6 +699,17 @@ class AuthService:
             )
 
         user.password_hash = get_password_hash(new_password)
+        await audit_service.append_event(
+            db,
+            organization_id=user.organization_id,
+            event_type="AUTH_PASSWORD_RESET_COMPLETED",
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            actor_display=user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={"email": user.email},
+        )
         await db.commit()
 
         await self.revoke_all_user_sessions(redis, user_id_str)
@@ -671,6 +749,17 @@ class AuthService:
             )
 
         user.password_hash = get_password_hash(new_password)
+        await audit_service.append_event(
+            db,
+            organization_id=user.organization_id,
+            event_type="AUTH_PASSWORD_CHANGED",
+            actor_type=ActorType.USER,
+            actor_user_id=user.id,
+            actor_display=user.email,
+            resource_type="USER",
+            resource_id=str(user.id),
+            payload={"email": user.email},
+        )
         await db.commit()
 
         if redis:
@@ -775,6 +864,18 @@ class AuthService:
             expires_at=expires_at,
         )
         db.add(invitation)
+        await db.flush()
+        await audit_service.append_event(
+            db,
+            organization_id=admin_user.organization_id,
+            event_type="INVITATION_CREATED",
+            actor_type=ActorType.USER,
+            actor_user_id=admin_user.id,
+            actor_display=admin_user.email,
+            resource_type="INVITATION",
+            resource_id=str(invitation.id),
+            payload={"invitee_email": email_clean, "role": role.value},
+        )
         await db.commit()
         await db.refresh(invitation)
 
@@ -864,6 +965,17 @@ class AuthService:
             )
 
         inv.status = InvitationStatus.REVOKED
+        await audit_service.append_event(
+            db,
+            organization_id=admin_user.organization_id,
+            event_type="INVITATION_REVOKED",
+            actor_type=ActorType.USER,
+            actor_user_id=admin_user.id,
+            actor_display=admin_user.email,
+            resource_type="INVITATION",
+            resource_id=str(inv.id),
+            payload={"invitee_email": inv.email, "role": inv.role.value},
+        )
         await db.commit()
         await db.refresh(inv)
 
@@ -906,6 +1018,17 @@ class AuthService:
         inv.token_hash = token_hash
         inv.status = InvitationStatus.PENDING
         inv.expires_at = now + timedelta(days=settings.invitation_expire_days)
+        await audit_service.append_event(
+            db,
+            organization_id=admin_user.organization_id,
+            event_type="INVITATION_RESENT",
+            actor_type=ActorType.USER,
+            actor_user_id=admin_user.id,
+            actor_display=admin_user.email,
+            resource_type="INVITATION",
+            resource_id=str(inv.id),
+            payload={"invitee_email": inv.email, "role": inv.role.value},
+        )
         await db.commit()
         await db.refresh(inv)
 
@@ -1013,6 +1136,18 @@ class AuthService:
             )
 
         await self.revoke_all_user_sessions(redis, str(target_user.id))
+        await audit_service.append_event(
+            db,
+            organization_id=admin_user.organization_id,
+            event_type="USER_SESSIONS_REVOKED",
+            actor_type=ActorType.USER,
+            actor_user_id=admin_user.id,
+            actor_display=admin_user.email,
+            resource_type="USER",
+            resource_id=str(target_user.id),
+            payload={"target_email": target_user.email},
+        )
+        await db.commit()
         logger.info(
             "admin_revoked_user_sessions",
             admin_id=str(admin_user.id),
